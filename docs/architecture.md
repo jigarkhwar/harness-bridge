@@ -1,0 +1,160 @@
+# Architecture
+
+harness-bridge lets one agent harness call another: Claude Code, Codex and Antigravity (`agy`) ask
+each other for a code review and hand a session over to each other.
+
+Written 2026-12-05. Sections marked **unverified** rest on `--help` output, vendor documentation or
+files on disk, not on a live run.
+
+## Calling contract
+
+The command's namespace names the harness being called, as in openai's `codex` plugin:
+
+| You are in | You type |
+|---|---|
+| Claude Code | `/codex:review`, `/agy:review`, `/agy:transfer` |
+| Codex | `claude:review`, `agy:review`, `claude:transfer` |
+| agy | `claude:review`, `codex:transfer` |
+
+Every plugin has the same commands: `setup`, `review`, `transfer`, `jobs`. Only `setup` exists in
+0.1.0; the rest are in the [backlog](../backlog/README.md).
+
+In a harness, install the plugins of the *other* harnesses. Installing a harness's own plugin is
+allowed: `/claude:review` inside Claude Code reviews with a fresh Claude Code session.
+
+In Claude Code our `codex` plugin replaces openai's `codex@openai-codex`. Remove openai's only once
+ours covers what you use (backlog 016).
+
+## One repository, three plugins, one core
+
+```text
+harness-bridge/
+  core/                     # the bridge: written once
+    bin/bridge.mjs          # entry point
+    src/cli.mjs             # the interface: argument parsing, exit codes
+    src/commands/*.mjs      # one module per command
+    src/harness/*.mjs       # one adapter per harness
+    src/host.mjs            # which harness we run in
+    src/proc.mjs            # PATH lookup, child processes
+  templates/skills/<command>/SKILL.md   # one template per command, {{name}} and {{title}}
+  scripts/build.mjs         # templates + core -> plugins/, marketplace.json
+  plugins/<harness>/        # generated and committed: what the harnesses install
+  .claude-plugin/marketplace.json       # generated: lists the three plugins
+```
+
+A harness installs a plugin by copying the plugin's folder; files outside it are not there at run
+time. So each plugin carries its own copy of `core/`. `scripts/build.mjs` makes the copies, and
+`node scripts/build.mjs --check` (and a test) fails when `plugins/` differs from a fresh build.
+Never edit `plugins/` by hand.
+
+Each plugin has two manifests with the same name and version: `.claude-plugin/plugin.json` for
+Claude Code and `plugin.json` at its root for Codex and agy. The version lives in `VERSION`.
+
+## The bridge module
+
+Skills are thin: each one runs a single `bridge` command with the target harness filled in, and
+shows its output as is. All behaviour is behind the bridge's interface:
+
+```text
+bridge setup     [--target claude|codex|agy] [--json]
+bridge review    --target <h> [--base <ref> | --commit <sha>] [--focus "<text>"] [--model <id>] [--bg]   # planned
+bridge transfer  --target <h> [--session <id>] [--native] [--launch]                                    # planned
+bridge jobs      [list | show <id> | cancel <id>]                                                       # planned
+```
+
+- Exit codes: 0 done, 1 failed, 64 usage error. `review` will add one for "found problems".
+- The output of the called harness is passed on verbatim, followed by the command that resumes its
+  session.
+- The model is never chosen by the bridge: without `--model` the called harness uses its default.
+- `main(argv, io)` takes every effect through `io` (`env`, `stdout`, `stderr`, `run`,
+  `findExecutable`), so tests drive the interface with fakes.
+
+## The harness seam
+
+Each harness is one adapter in `core/src/harness/`. In 0.1.0 an adapter is declarative: binary,
+install and sign-in hints, the version and status commands and their parsers. `probe()` runs only
+those commands, never a model turn.
+
+| | Claude Code | Codex | agy |
+|---|---|---|---|
+| version | `claude --version` | `codex --version` | `agy --version` |
+| signed in | `claude auth status --json` → `loggedIn` | `codex login status`, exit 0 | `agy usage --json` → `status: SUCCESS` |
+
+Planned operations, each a method of every adapter (unverified rows are marked):
+
+| | Claude Code | Codex | agy |
+|---|---|---|---|
+| review | `claude -p`, plan mode, Anthropic code-review plugin | native `codex exec review --uncommitted / --base / --commit`, read-only sandbox | `agy -p --mode plan` with its code-review skill |
+| current session | `CLAUDE_CODE_SESSION_ID` (seen in the desktop app), else the newest transcript for the cwd | thread id from `codex app-server` (unverified) | `conversationId` from a `SessionStart` hook |
+| read transcript | `~/.claude/projects/<cwd>/<id>.jsonl` | `codex app-server` thread API, not rollout files | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` |
+| start session | `claude -p --output-format json` → `session_id` | `codex exec --json` → thread id | `agy -p --output-format json` → `conversation_id` (field seen in `agy usage --json`) |
+| resume | `claude --resume <id>` | `codex resume <id>` | `agy --conversation <id>` |
+| native import | — | from Claude Code: app-server `externalAgentConfig/import` | none for sessions |
+
+A fourth adapter, a fake, is planned for contract tests: the same suite runs against all of them.
+
+## Transfer
+
+```text
+locate session -> read transcript -> brief -> brief file -> (--launch) start -> resume command
+```
+
+- By default nothing is started: the brief is written to the state directory, shown, and the
+  command that opens the target harness with it is printed. A model that runs the skill on its own
+  therefore does no harm (Codex seems to ignore `disable-model-invocation`).
+- `--launch` starts the session in the target and returns its resume command. It costs one turn.
+- `--native` uses Codex's own import for Claude Code -> Codex.
+- The brief holds the goal, the decisions, the open questions, the last answer, and the branch and
+  changed files taken from `git`. It drops tool output and reasoning, masks strings that look like
+  keys or tokens, and is capped in size: it goes to another vendor.
+
+## Jobs
+
+As in openai's plugin: `--bg` starts a detached worker; records live outside the repository in
+`${XDG_STATE_HOME:-~/.local/state}/harness-bridge/<workspace hash>/jobs/<id>.{json,log,out}`.
+
+## Safety
+
+- Recursion: the bridge sets `BRIDGE_DEPTH=1` for the harness it calls and refuses to run when it
+  is already set, so a reviewer that has the plugins cannot call the next harness.
+- A reviewer only reads: Codex's read-only sandbox, plan mode in Claude Code and agy.
+- Sandbox: the called CLI needs the network and its own sign-in. From Codex's `workspace-write`
+  sandbox the call probably needs escalation (unverified, backlog 002).
+- Hooks are optional everywhere: agy has no `SessionEnd`, and Codex asks the user to trust plugin
+  hooks.
+
+## Finding the script
+
+agy leaves `${CLAUDE_PLUGIN_ROOT}` in a skill as literal text. A skill therefore runs
+`node "<skill-dir>/../../core/bin/bridge.mjs" …` and lets the model fill in the folder of the
+SKILL.md, which Claude Code and Codex show it. Backlog 003 adds a `bridge` command on PATH.
+
+## Installing
+
+| Harness | How |
+|---|---|
+| Claude Code | `claude plugin marketplace add <repo>` then `claude plugin install agy@harness-bridge` |
+| Codex | `codex plugin marketplace add <repo>` then `codex plugin add claude@harness-bridge` |
+| agy | `agy plugin install <repo>/plugins/claude` (one folder per plugin) |
+
+agy cannot read `.claude-plugin/marketplace.json`: its marketplace format wants a source object
+(`{"type": "archive", "url": …}`), not a relative path, so agy installs a plugin from its folder.
+
+## What was checked on 2026-12-05
+
+- `claude plugin validate` passes for the marketplace and the three plugins (warning: no author).
+- `agy plugin validate` passes for a plugin; `agy plugin install` installs the `setup` skill.
+- Codex adds the marketplace, installs `claude` and `agy`, and lists `claude:setup` and `agy:setup`
+  to the model.
+- `bridge setup` against the real CLIs finds all three installed and signed in.
+- Not run: any skill inside a harness. See backlog 002.
+
+## Upstream and own parts
+
+- From [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) 1.0.6: thin commands over
+  one script, background jobs with a detached worker, native Claude Code -> Codex import, verbatim
+  output, the `/codex:<command>` naming.
+- From the [Codex plugin docs](https://developers.openai.com/codex/plugins/build): a root
+  `plugin.json` and `skills/`.
+- Own: one core for three plugins built by a script, the harness seam with an adapter per harness,
+  transfer through a brief, `skills/` instead of `commands/`, the recursion guard.

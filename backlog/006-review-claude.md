@@ -1,0 +1,11 @@
+# 006 Review with Claude Code
+
+Status: todo · Depends on: 005
+
+`claude:review` in Codex and agy.
+
+Done when:
+- `bridge review --target claude` runs `claude -p` in plan mode with read-only tools and Anthropic's
+  code-review plugin, on the same targets as 005.
+- The session id comes from `--output-format json`; the output ends with `claude --resume <id>`.
+- Tests with the fake CLI; one live run from Codex and one from agy.

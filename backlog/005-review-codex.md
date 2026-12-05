@@ -1,0 +1,16 @@
+# 005 Review with Codex
+
+Status: todo · Depends on: 004
+
+`/codex:review` in Claude Code and `codex:review` in agy. Adds the `review` command, its skill
+template and the first adapter method beyond `probe`.
+
+Done when:
+- `bridge review --target codex` runs Codex's native review in its read-only sandbox:
+  `--uncommitted` by default, `--base <ref>` and `--commit <sha>` when given.
+- `--focus` and `--model` are passed through; nothing else picks a model.
+- Codex's review text comes back verbatim, followed by `codex resume <id>`.
+- Exit codes tell "no findings", "findings" and "failed" apart; the skill shows the output and
+  fixes nothing.
+- An empty diff is reported without calling Codex.
+- Tests with the fake CLI; one live run from Claude Code and one from agy.

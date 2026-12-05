@@ -1,0 +1,43 @@
+// A stand-in for the claude, codex and agy CLIs. It answers only the commands the
+// bridge may run without spending quota, logs every call to FAKE_LOG, and fails
+// loudly on anything else. FAKE_LOGGED_OUT lists the harnesses that act signed out.
+import fs from "node:fs";
+import process from "node:process";
+
+const [name, ...args] = process.argv.slice(2);
+const call = args.join(" ");
+if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `${name} ${call}\n`);
+const loggedIn = !(process.env.FAKE_LOGGED_OUT ?? "").split(",").includes(name);
+
+const answers = {
+  claude: {
+    "--version": () => ok("2.1.280 (Claude Code)\n"),
+    "auth status --json": () => answer(loggedIn ? 0 : 1, `${JSON.stringify({ loggedIn })}\n`),
+  },
+  codex: {
+    "--version": () => ok("codex-cli 0.167.2\n"),
+    "login status": () => (loggedIn ? ok("Logged in using ChatGPT\n") : answer(1, "", "Not logged in\n")),
+  },
+  agy: {
+    "--version": () => ok("1.5.24\n"),
+    "usage --json": () =>
+      answer(loggedIn ? 0 : 1, `${JSON.stringify({ status: loggedIn ? "SUCCESS" : "ERROR" })}\n`),
+  },
+};
+
+const handler = answers[name]?.[call];
+if (handler === undefined) {
+  answer(99, "", `fake ${name}: unexpected call: ${call}\n`);
+} else {
+  handler();
+}
+
+function ok(stdout) {
+  answer(0, stdout);
+}
+
+function answer(code, stdout, stderr = "") {
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+  process.exitCode = code;
+}

@@ -1,0 +1,64 @@
+import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
+import path from "node:path";
+
+/** Finds an executable on PATH without running a shell. Returns its path, or null. */
+export function findExecutable(name, env) {
+  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
+    if (dir === "") continue;
+    const candidate = path.join(dir, name);
+    if (isExecutableFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+// A PATH entry may name a file or a directory we cannot read; stat then throws
+// ENOTDIR or EACCES, and the entry is simply not a match.
+function isExecutableFile(candidate) {
+  try {
+    const stat = statSync(candidate);
+    return stat.isFile() && (stat.mode & 0o111) !== 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Runs a command and collects its output. It never rejects: a command that cannot
+ * start, or that runs out of time, comes back with `code: null`. On timeout the
+ * command gets SIGTERM, then SIGKILL after `graceMs`, and the promise settles then
+ * even if the process tree still holds its pipes.
+ */
+export function run(command, args, { env, cwd, timeoutMs = 20_000, graceMs = 2_000 } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let settled = false;
+    let killTimer;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      resolve({ stdout, stderr, timedOut, ...result });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+      killTimer = setTimeout(() => {
+        child.kill("SIGKILL");
+        finish({ code: null });
+      }, graceMs);
+    }, timeoutMs);
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", (error) => finish({ code: null, error: error.message }));
+    child.on("close", (code) => finish({ code }));
+  });
+}

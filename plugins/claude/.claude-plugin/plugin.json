@@ -1,0 +1,5 @@
+{
+  "name": "claude",
+  "version": "0.1.0",
+  "description": "Call Claude Code from another agent harness."
+}

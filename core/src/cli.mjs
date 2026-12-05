@@ -1,0 +1,62 @@
+import { parseArgs } from "node:util";
+
+import { renderSetup, setup } from "./commands/setup.mjs";
+import { HARNESS_NAMES } from "./harness/index.mjs";
+import { detectHost } from "./host.mjs";
+import { findExecutable as findOnPath, run as runProcess } from "./proc.mjs";
+
+export const EXIT_OK = 0;
+export const EXIT_USAGE = 64;
+
+const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json]
+
+  setup   Check that the target harness CLI is installed and signed in.
+          Without --target, checks all of them.
+`;
+
+/**
+ * The bridge command line. Every effect goes through `io`, so tests pass fakes:
+ * { env, stdout, stderr, run?, findExecutable?, nodeVersion? }.
+ * Returns the exit code.
+ */
+export async function main(argv, io) {
+  const [command, ...rest] = argv;
+  if (command === undefined || command === "help" || command === "--help" || command === "-h") {
+    io.stdout.write(USAGE);
+    return command === undefined ? EXIT_USAGE : EXIT_OK;
+  }
+  if (command !== "setup") {
+    return usageError(io, `unknown command: ${command}`);
+  }
+
+  let options;
+  try {
+    ({ values: options } = parseArgs({
+      args: rest,
+      options: { target: { type: "string" }, json: { type: "boolean", default: false } },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch (error) {
+    return usageError(io, error.message);
+  }
+  if (options.target !== undefined && !HARNESS_NAMES.includes(options.target)) {
+    return usageError(io, `unknown target: ${options.target}`);
+  }
+
+  const report = await setup({
+    targets: options.target === undefined ? HARNESS_NAMES : [options.target],
+    host: detectHost(io.env),
+    nodeVersion: io.nodeVersion ?? process.versions.node,
+    env: io.env,
+    run: io.run ?? runProcess,
+    findExecutable: io.findExecutable ?? findOnPath,
+  });
+  io.stdout.write(options.json ? `${JSON.stringify(report, null, 2)}\n` : renderSetup(report));
+  return EXIT_OK;
+}
+
+function usageError(io, message) {
+  io.stderr.write(`bridge: ${message}\n\n${USAGE}`);
+  return EXIT_USAGE;
+}

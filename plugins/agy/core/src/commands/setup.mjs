@@ -1,0 +1,69 @@
+import { HARNESSES, probe } from "../harness/index.mjs";
+
+export const MIN_NODE_MAJOR = 20;
+
+/**
+ * Reports whether each target harness can be called: its CLI is on PATH and signed in.
+ * Changes nothing and starts no model turn.
+ */
+export async function setup({ targets, host, nodeVersion, env, run, findExecutable }) {
+  const nodeSupported = Number.parseInt(nodeVersion, 10) >= MIN_NODE_MAJOR;
+  const harnesses = await Promise.all(
+    targets.map(async (name) => {
+      const harness = HARNESSES[name];
+      const status = await probe(harness, { env, run, findExecutable });
+      return { ...status, title: harness.title, nextSteps: nextSteps(harness, status, host) };
+    }),
+  );
+  for (const harness of harnesses) {
+    harness.ready = nodeSupported && harness.installed && harness.loggedIn === true;
+  }
+  return {
+    host,
+    node: { version: nodeVersion, supported: nodeSupported },
+    harnesses,
+    ready: harnesses.every((harness) => harness.ready),
+  };
+}
+
+function nextSteps(harness, status, host) {
+  const steps = [];
+  if (!status.installed) {
+    steps.push(harness.installHint);
+  } else if (status.loggedIn === false) {
+    steps.push(harness.loginHint);
+  } else if (status.loggedIn === null) {
+    steps.push(
+      `Could not tell whether you are signed in: run \`${harness.binary} ${harness.authArgs.join(" ")}\` yourself.`,
+    );
+  }
+  if (host === harness.name) {
+    steps.push(`You are in ${harness.title} already: calling it starts a fresh ${harness.title} session.`);
+  }
+  return steps;
+}
+
+export function renderSetup(report) {
+  const lines = [];
+  const node = report.node.supported ? "ok" : `needs ${MIN_NODE_MAJOR} or later`;
+  lines.push(`node     ${report.node.version} (${node})`);
+  for (const harness of report.harnesses) {
+    lines.push("");
+    lines.push(`${harness.title} (${harness.name})`);
+    lines.push(
+      `  installed  ${harness.installed ? `yes, ${harness.version ?? "unknown version"} at ${harness.path}` : "no"}`,
+    );
+    if (harness.installed) lines.push(`  signed in  ${yesNo(harness.loggedIn)}`);
+    lines.push(`  ready      ${harness.ready ? "yes" : "no"}`);
+    for (const step of harness.nextSteps) lines.push(`  next: ${step}`);
+  }
+  if (!report.node.supported) {
+    lines.push("", `next: install Node.js ${MIN_NODE_MAJOR} or later`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function yesNo(value) {
+  if (value === null) return "unknown";
+  return value ? "yes" : "no";
+}

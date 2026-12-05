@@ -1,0 +1,30 @@
+{
+  "name": "harness-bridge",
+  "owner": {
+    "name": "harness-bridge"
+  },
+  "metadata": {
+    "description": "Call Claude Code, Codex and Antigravity from one another.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "claude",
+      "description": "Call Claude Code from another agent harness.",
+      "version": "0.1.0",
+      "source": "./plugins/claude"
+    },
+    {
+      "name": "codex",
+      "description": "Call Codex from another agent harness.",
+      "version": "0.1.0",
+      "source": "./plugins/codex"
+    },
+    {
+      "name": "agy",
+      "description": "Call Antigravity from another agent harness.",
+      "version": "0.1.0",
+      "source": "./plugins/agy"
+    }
+  ]
+}

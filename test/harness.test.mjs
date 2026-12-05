@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { HARNESSES, probe } from "../core/src/harness/index.mjs";
+import { detectHost } from "../core/src/host.mjs";
+
+/** A run() that answers by "<binary> <args>" and records every call. */
+function scriptedRun(answers) {
+  const calls = [];
+  const run = async (command, args) => {
+    const key = `${command.split("/").at(-1)} ${args.join(" ")}`;
+    calls.push(key);
+    return answers[key] ?? { code: null, stdout: "", stderr: "", error: "not scripted" };
+  };
+  return { run, calls };
+}
+
+const installed = (name) => `/fake/bin/${name}`;
+
+const cases = {
+  claude: {
+    version: ["claude --version", "2.1.280 (Claude Code)\n", "2.1.280"],
+    signedIn: ["claude auth status --json", { code: 0, stdout: '{"loggedIn":true}' }],
+    signedOut: ["claude auth status --json", { code: 1, stdout: '{"loggedIn":false}' }],
+  },
+  codex: {
+    version: ["codex --version", "codex-cli 0.167.2\n", "0.167.2"],
+    signedIn: ["codex login status", { code: 0, stdout: "Logged in using ChatGPT\n" }],
+    signedOut: ["codex login status", { code: 1, stdout: "", stderr: "Not logged in\n" }],
+  },
+  agy: {
+    version: ["agy --version", "1.5.24\n", "1.5.24"],
+    signedIn: ["agy usage --json", { code: 0, stdout: '{"status":"SUCCESS"}' }],
+    signedOut: ["agy usage --json", { code: 1, stdout: '{"status":"ERROR"}' }],
+  },
+};
+
+for (const [name, c] of Object.entries(cases)) {
+  const harness = HARNESSES[name];
+  const [versionCall, versionOut, version] = c.version;
+
+  test(`${name}: signed in`, async () => {
+    const { run, calls } = scriptedRun({
+      [versionCall]: { code: 0, stdout: versionOut, stderr: "" },
+      [c.signedIn[0]]: { stderr: "", ...c.signedIn[1] },
+    });
+    const status = await probe(harness, { env: {}, run, findExecutable: installed });
+    assert.deepEqual(status, {
+      name,
+      installed: true,
+      path: `/fake/bin/${name}`,
+      version,
+      loggedIn: true,
+    });
+    assert.deepEqual(calls.sort(), [versionCall, c.signedIn[0]].sort());
+  });
+
+  test(`${name}: signed out`, async () => {
+    const { run } = scriptedRun({
+      [versionCall]: { code: 0, stdout: versionOut, stderr: "" },
+      [c.signedOut[0]]: { stderr: "", ...c.signedOut[1] },
+    });
+    const status = await probe(harness, { env: {}, run, findExecutable: installed });
+    assert.equal(status.loggedIn, false);
+  });
+
+  test(`${name}: status command cannot run`, async () => {
+    const { run } = scriptedRun({ [versionCall]: { code: 0, stdout: versionOut, stderr: "" } });
+    const status = await probe(harness, { env: {}, run, findExecutable: installed });
+    assert.equal(status.loggedIn, null);
+  });
+
+  test(`${name}: not installed runs nothing`, async () => {
+    const { run, calls } = scriptedRun({});
+    const status = await probe(harness, { env: {}, run, findExecutable: () => null });
+    assert.deepEqual(status, { name, installed: false, path: null, version: null, loggedIn: null });
+    assert.deepEqual(calls, []);
+  });
+}
+
+test("detectHost: Claude Code marks its children", () => {
+  assert.equal(detectHost({ CLAUDECODE: "1" }), "claude");
+});
+
+test("detectHost: BRIDGE_HOST wins, unknown values are ignored", () => {
+  assert.equal(detectHost({ CLAUDECODE: "1", BRIDGE_HOST: "agy" }), "agy");
+  assert.equal(detectHost({ BRIDGE_HOST: "toString" }), null);
+  assert.equal(detectHost({}), null);
+});
