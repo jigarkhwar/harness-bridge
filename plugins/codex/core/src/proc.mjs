@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -22,6 +22,25 @@ function isExecutableFile(candidate) {
   } catch {
     return false;
   }
+}
+
+/**
+ * The first PATH entry named `name` that exists but this process may not open, or null.
+ * agy's terminal sandbox lets a command see ~/.local/bin/claude but not the file in
+ * ~/.local/share it links to (seen live on 2026-12-11): findExecutable skips it.
+ */
+export function findBlockedExecutable(name, env) {
+  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
+    if (dir === "") continue;
+    const candidate = path.join(dir, name);
+    if (lstatSync(candidate, { throwIfNoEntry: false }) === undefined) continue;
+    try {
+      statSync(candidate);
+    } catch (error) {
+      if (error.code === "EPERM" || error.code === "EACCES") return candidate;
+    }
+  }
+  return null;
 }
 
 /** The executables of this process's ancestors, parent first; empty when `ps` fails. */

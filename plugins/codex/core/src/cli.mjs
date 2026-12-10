@@ -7,7 +7,12 @@ import { defaultBinDir, link, renderLink, unlink } from "./commands/link.mjs";
 import { renderSetup, setup } from "./commands/setup.mjs";
 import { HARNESS_NAMES } from "./harness/index.mjs";
 import { codexSandbox, detectHost } from "./host.mjs";
-import { findExecutable as findOnPath, processAncestry, run as runProcess } from "./proc.mjs";
+import {
+  findBlockedExecutable,
+  findExecutable as findOnPath,
+  processAncestry,
+  run as runProcess,
+} from "./proc.mjs";
 
 export const EXIT_OK = 0;
 export const EXIT_REFUSED = 1;
@@ -32,7 +37,8 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json
 
 /**
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
- * { env, stdout, stderr, run?, findExecutable?, processAncestry?, nodeVersion? }.
+ * { env, stdout, stderr, run?, findExecutable?, findBlockedExecutable?, processAncestry?,
+ *   nodeVersion? }.
  * Returns the exit code.
  */
 export async function main(argv, io) {
@@ -99,6 +105,7 @@ async function runSetup(rest, io) {
     env: io.env,
     run: io.run ?? runProcess,
     findExecutable: io.findExecutable ?? findOnPath,
+    findBlockedExecutable: io.findBlockedExecutable ?? findBlockedExecutable,
   });
   io.stdout.write(options.json ? `${JSON.stringify(report, null, 2)}\n` : renderSetup(report));
   return EXIT_OK;

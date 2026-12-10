@@ -4,7 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { test } from "node:test";
 
-import { ancestryFrom, findExecutable, run } from "../core/src/proc.mjs";
+import { ancestryFrom, findBlockedExecutable, findExecutable, run } from "../core/src/proc.mjs";
 import { tempDir } from "./support.mjs";
 
 test("findExecutable skips PATH entries it cannot use", (t) => {
@@ -73,4 +73,25 @@ test("ancestryFrom walks parents up, keeping spaces in paths", () => {
   ]);
   assert.deepEqual(ancestryFrom(ps, 4242), []);
   assert.deepEqual(ancestryFrom("  7  7 loop\n", 7), ["loop"]);
+});
+
+test("findBlockedExecutable names a link on PATH whose target this process may not open", (t) => {
+  const root = tempDir(t);
+  const share = path.join(root, "share");
+  fs.mkdirSync(share);
+  fs.writeFileSync(path.join(share, "tool"), "#!/bin/sh\n", { mode: 0o755 });
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  fs.symlinkSync(path.join(share, "tool"), path.join(bin, "tool"));
+  fs.symlinkSync(path.join(root, "nowhere"), path.join(bin, "dangling"));
+  const env = { PATH: bin };
+  fs.chmodSync(share, 0o000);
+  try {
+    assert.equal(findExecutable("tool", env), null);
+    assert.equal(findBlockedExecutable("tool", env), path.join(bin, "tool"));
+    assert.equal(findBlockedExecutable("dangling", env), null);
+    assert.equal(findBlockedExecutable("absent", env), null);
+  } finally {
+    fs.chmodSync(share, 0o755);
+  }
 });
