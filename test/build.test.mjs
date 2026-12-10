@@ -35,7 +35,8 @@ test("skills name their plugin's harness and keep no placeholder", () => {
   for (const name of NAMES) {
     const skill = files.get(`plugins/${name}/skills/setup/SKILL.md`);
     assert.match(skill, /^---\nname: setup\n/);
-    assert.ok(skill.includes(`setup --target ${name}`));
+    assert.ok(skill.includes(`bridge setup --target ${name}`));
+    assert.ok(skill.includes(`node "<plugin-root>/core/bin/bridge.mjs" setup --target ${name}`));
     assert.doesNotMatch(skill, /\{\{/);
   }
 });

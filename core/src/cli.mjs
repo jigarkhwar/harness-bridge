@@ -1,6 +1,9 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { nestedRefusal } from "./child.mjs";
+import { defaultBinDir, link, renderLink, unlink } from "./commands/link.mjs";
 import { renderSetup, setup } from "./commands/setup.mjs";
 import { HARNESS_NAMES } from "./harness/index.mjs";
 import { codexSandbox, detectHost } from "./host.mjs";
@@ -14,10 +17,17 @@ export const EXIT_USAGE = 64;
 // started (see nestedRefusal). setup only asks for versions and sign-in state.
 const COMMANDS = { setup: { startsSession: false, run: runSetup } };
 
-const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json]
+// The copy of the bridge that is running: what `setup --link` points `bridge` at.
+const ENTRY = path.resolve(fileURLToPath(new URL("../bin/bridge.mjs", import.meta.url)));
 
-  setup   Check that the target harness CLI is installed and signed in.
-          Without --target, checks all of them.
+const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json]
+       bridge setup --link | --unlink [--bin-dir <dir>] [--json]
+
+  setup           Check that the target harness CLI is installed and signed in.
+                  Without --target, checks all of them.
+  setup --link    Put a \`bridge\` command into --bin-dir (default ~/.local/bin) that runs
+                  this copy of the bridge. Never replaces a file that is not its own.
+  setup --unlink  Remove that command again.
 `;
 
 /**
@@ -47,7 +57,13 @@ async function runSetup(rest, io) {
   try {
     ({ values: options } = parseArgs({
       args: rest,
-      options: { target: { type: "string" }, json: { type: "boolean", default: false } },
+      options: {
+        target: { type: "string" },
+        json: { type: "boolean", default: false },
+        link: { type: "boolean", default: false },
+        unlink: { type: "boolean", default: false },
+        "bin-dir": { type: "string" },
+      },
       strict: true,
       allowPositionals: false,
     }));
@@ -56,6 +72,23 @@ async function runSetup(rest, io) {
   }
   if (options.target !== undefined && !HARNESS_NAMES.includes(options.target)) {
     return usageError(io, `unknown target: ${options.target}`);
+  }
+  if (options.link && options.unlink) {
+    return usageError(io, "--link and --unlink exclude each other");
+  }
+  if (options.target !== undefined && (options.link || options.unlink)) {
+    return usageError(io, "--target does not go with --link or --unlink");
+  }
+  if (options["bin-dir"] !== undefined && !options.link && !options.unlink) {
+    return usageError(io, "--bin-dir goes with --link or --unlink");
+  }
+  if (options.link || options.unlink) {
+    const binDir = path.resolve(options["bin-dir"] ?? defaultBinDir(io.env));
+    const result = options.link ? link({ binDir, entry: ENTRY, env: io.env }) : unlink({ binDir });
+    (result.ok ? io.stdout : io.stderr).write(
+      options.json ? `${JSON.stringify(result, null, 2)}\n` : renderLink(result),
+    );
+    return result.ok ? EXIT_OK : EXIT_REFUSED;
   }
 
   const report = await setup({
