@@ -1,6 +1,6 @@
 # 002 Live check of what is unverified
 
-Status: todo · Depends on: 001
+Status: done (2026-12-11) · Depends on: 001
 
 The design rests on facts nobody has seen in a live run. Check each in the real harness, record the
 answer in `docs/architecture.md`, and change the design where it is wrong.
@@ -21,3 +21,6 @@ Done when each has an answer:
 - What `agy -p --output-format json` returns, and whether it carries the conversation id.
 
 Each check costs at most a few cheap model turns; say how many before running them.
+
+Answers: [docs/architecture.md, Live check of 2026-12-11](../docs/architecture.md#live-check-of-2026-12-11).
+Eleven turns on the cheapest models; Claude Code's cost about $0.06.

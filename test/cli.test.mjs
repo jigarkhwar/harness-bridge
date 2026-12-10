@@ -7,7 +7,14 @@ import { EXIT_OK, EXIT_USAGE, main } from "../core/src/cli.mjs";
 import { capture, fakePath, runBridge, tempDir } from "./support.mjs";
 
 function io(overrides = {}) {
-  return { env: {}, stdout: capture(), stderr: capture(), nodeVersion: "25.9.0", ...overrides };
+  return {
+    env: {},
+    stdout: capture(),
+    stderr: capture(),
+    nodeVersion: "25.9.0",
+    processAncestry: () => [],
+    ...overrides,
+  };
 }
 
 test("no command prints usage and fails", async () => {
@@ -53,6 +60,26 @@ test("setup refuses an old Node.js", async () => {
   await main(["setup", "--target", "codex"], streams);
   assert.match(streams.stdout.text, /node {5}18\.20\.0 \(needs 20 or later\)/);
   assert.match(streams.stdout.text, /ready {6}no/);
+});
+
+test("inside Codex's sandbox a failed sign-in check is not taken as signed out", async () => {
+  const streams = io({
+    env: { CODEX_SANDBOX: "seatbelt", CODEX_SANDBOX_NETWORK_DISABLED: "1" },
+    findExecutable: (name) => `/fake/${name}`,
+    run: async (_command, args) =>
+      args[0] === "--version"
+        ? { code: 0, stdout: "2.1.280 (Claude Code)\n", stderr: "" }
+        : { code: 1, stdout: '{"loggedIn":false}', stderr: "" },
+  });
+  await main(["setup", "--target", "claude", "--json"], streams);
+  const report = JSON.parse(streams.stdout.text);
+  assert.deepEqual(report.sandbox, { kind: "seatbelt", networkDisabled: true });
+  assert.equal(report.harnesses[0].ready, false);
+  assert.match(
+    report.harnesses[0].nextSteps[0],
+    /Codex ran this check in its sandbox \(seatbelt, network off\)/,
+  );
+  assert.doesNotMatch(report.harnesses[0].nextSteps.join("\n"), /claude auth login/);
 });
 
 test("end to end: setup checks every harness and spends no quota", (t) => {

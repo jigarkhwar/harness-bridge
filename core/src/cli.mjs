@@ -2,8 +2,8 @@ import { parseArgs } from "node:util";
 
 import { renderSetup, setup } from "./commands/setup.mjs";
 import { HARNESS_NAMES } from "./harness/index.mjs";
-import { detectHost } from "./host.mjs";
-import { findExecutable as findOnPath, run as runProcess } from "./proc.mjs";
+import { codexSandbox, detectHost } from "./host.mjs";
+import { findExecutable as findOnPath, processAncestry, run as runProcess } from "./proc.mjs";
 
 export const EXIT_OK = 0;
 export const EXIT_USAGE = 64;
@@ -16,7 +16,7 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json
 
 /**
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
- * { env, stdout, stderr, run?, findExecutable?, nodeVersion? }.
+ * { env, stdout, stderr, run?, findExecutable?, processAncestry?, nodeVersion? }.
  * Returns the exit code.
  */
 export async function main(argv, io) {
@@ -46,7 +46,8 @@ export async function main(argv, io) {
 
   const report = await setup({
     targets: options.target === undefined ? HARNESS_NAMES : [options.target],
-    host: detectHost(io.env),
+    host: detectHost(io.env, (io.processAncestry ?? processAncestry)()),
+    sandbox: codexSandbox(io.env),
     nodeVersion: io.nodeVersion ?? process.versions.node,
     env: io.env,
     run: io.run ?? runProcess,

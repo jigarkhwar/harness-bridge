@@ -1,6 +1,7 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
 import path from "node:path";
+import process from "node:process";
 
 /** Finds an executable on PATH without running a shell. Returns its path, or null. */
 export function findExecutable(name, env) {
@@ -21,6 +22,28 @@ function isExecutableFile(candidate) {
   } catch {
     return false;
   }
+}
+
+/** The executables of this process's ancestors, parent first; empty when `ps` fails. */
+export function processAncestry(startPid = process.ppid) {
+  const ps = spawnSync("ps", ["-A", "-o", "pid=,ppid=,comm="], { encoding: "utf8" });
+  return ps.status === 0 ? ancestryFrom(ps.stdout, startPid) : [];
+}
+
+/** Walks `ps -o pid=,ppid=,comm=` output up from `startPid`. */
+export function ancestryFrom(psOutput, startPid) {
+  const table = new Map();
+  for (const line of psOutput.split("\n")) {
+    const match = line.match(/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/);
+    if (match) table.set(Number(match[1]), { ppid: Number(match[2]), command: match[3] });
+  }
+  const ancestry = [];
+  const seen = new Set();
+  for (let pid = startPid; table.has(pid) && !seen.has(pid); pid = table.get(pid).ppid) {
+    seen.add(pid);
+    ancestry.push(table.get(pid).command);
+  }
+  return ancestry;
 }
 
 /**

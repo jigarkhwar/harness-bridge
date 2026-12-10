@@ -4,7 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { test } from "node:test";
 
-import { findExecutable, run } from "../core/src/proc.mjs";
+import { ancestryFrom, findExecutable, run } from "../core/src/proc.mjs";
 import { tempDir } from "./support.mjs";
 
 test("findExecutable skips PATH entries it cannot use", (t) => {
@@ -55,4 +55,22 @@ test("run settles on timeout even when the command ignores SIGTERM", async () =>
   assert.equal(result.code, null);
   assert.equal(result.timedOut, true);
   assert.ok(Date.now() - started < 5_000);
+});
+
+test("ancestryFrom walks parents up, keeping spaces in paths", () => {
+  const ps = [
+    "    1     0 /sbin/launchd",
+    " 5304     1 /Applications/Claude.app/Contents/MacOS/Claude",
+    "91925  5304 /Users/me/Library/Application Support/Claude/claude.app/Contents/MacOS/claude",
+    "99246 91925 /bin/zsh",
+    "99300 99246 node",
+  ].join("\n");
+  assert.deepEqual(ancestryFrom(ps, 99246), [
+    "/bin/zsh",
+    "/Users/me/Library/Application Support/Claude/claude.app/Contents/MacOS/claude",
+    "/Applications/Claude.app/Contents/MacOS/Claude",
+    "/sbin/launchd",
+  ]);
+  assert.deepEqual(ancestryFrom(ps, 4242), []);
+  assert.deepEqual(ancestryFrom("  7  7 loop\n", 7), ["loop"]);
 });
