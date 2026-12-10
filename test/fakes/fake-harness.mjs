@@ -1,12 +1,21 @@
 // A stand-in for the claude, codex and agy CLIs. It answers only the commands the
 // bridge may run without spending quota, logs every call to FAKE_LOG, and fails
 // loudly on anything else. FAKE_LOGGED_OUT lists the harnesses that act signed out.
+// FAKE_ENV_LOG records what of its environment the bridge passed on.
 import fs from "node:fs";
 import process from "node:process";
 
 const [name, ...args] = process.argv.slice(2);
 const call = args.join(" ");
 if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, `${name} ${call}\n`);
+if (process.env.FAKE_ENV_LOG) {
+  const seen = ["BRIDGE_DEPTH", "CLAUDECODE", "CODEX_THREAD_ID"].map(
+    (key) => `${key}=${process.env[key] ?? "-"}`,
+  );
+  // Reading stdin returns at once only when the bridge gave it nothing to wait on.
+  const stdin = fs.readSync(0, Buffer.alloc(1)) === 0 ? "closed" : "open";
+  fs.appendFileSync(process.env.FAKE_ENV_LOG, `${name} ${seen.join(" ")} stdin=${stdin}\n`);
+}
 const loggedIn = !(process.env.FAKE_LOGGED_OUT ?? "").split(",").includes(name);
 
 const answers = {
