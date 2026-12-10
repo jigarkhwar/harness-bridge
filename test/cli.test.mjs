@@ -82,6 +82,23 @@ test("inside Codex's sandbox a failed sign-in check is not taken as signed out",
   assert.doesNotMatch(report.harnesses[0].nextSteps.join("\n"), /claude auth login/);
 });
 
+test("inside agy's terminal sandbox a hidden CLI is reported as hidden, with what to do", async () => {
+  const streams = io({
+    env: { BRIDGE_HOST: "agy" },
+    findExecutable: () => null,
+    findBlockedExecutable: (name) => `/home/me/.local/bin/${name}`,
+    run: async () => assert.fail("nothing runs"),
+  });
+  await main(["setup", "--target", "claude"], streams);
+  assert.match(streams.stdout.text, /installed {2}unknown, \/home\/me\/\.local\/bin\/claude/);
+  assert.match(streams.stdout.text, /signed in {2}unknown/);
+  assert.match(
+    streams.stdout.text,
+    /next: .*may not open it: agy's terminal sandbox hides files outside the workspace/,
+  );
+  assert.doesNotMatch(streams.stdout.text, /Install Claude Code/);
+});
+
 test("end to end: setup checks every harness and spends no quota", (t) => {
   const log = path.join(tempDir(t), "calls.log");
   const env = { PATH: fakePath(t, ["claude", "codex", "agy"]), FAKE_LOG: log, FAKE_LOGGED_OUT: "agy" };

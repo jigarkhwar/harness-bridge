@@ -6,12 +6,21 @@ export const MIN_NODE_MAJOR = 20;
  * Reports whether each target harness can be called: its CLI is on PATH and signed in.
  * Changes nothing and starts no model turn.
  */
-export async function setup({ targets, host, sandbox = null, nodeVersion, env, run, findExecutable }) {
+export async function setup({
+  targets,
+  host,
+  sandbox = null,
+  nodeVersion,
+  env,
+  run,
+  findExecutable,
+  findBlockedExecutable,
+}) {
   const nodeSupported = Number.parseInt(nodeVersion, 10) >= MIN_NODE_MAJOR;
   const harnesses = await Promise.all(
     targets.map(async (name) => {
       const harness = HARNESSES[name];
-      const status = await probe(harness, { env, run, findExecutable });
+      const status = await probe(harness, { env, run, findExecutable, findBlockedExecutable });
       return { ...status, title: harness.title, nextSteps: nextSteps(harness, status, host, sandbox) };
     }),
   );
@@ -29,7 +38,9 @@ export async function setup({ targets, host, sandbox = null, nodeVersion, env, r
 
 function nextSteps(harness, status, host, sandbox) {
   const steps = [];
-  if (!status.installed) {
+  if (status.blocked !== null && status.blocked !== undefined) {
+    steps.push(`${status.blocked}: ${blockedBy(host)}`);
+  } else if (!status.installed) {
     steps.push(harness.installHint);
   } else if (sandbox !== null && status.loggedIn !== true) {
     // Seen live: in Codex's workspace-write sandbox `claude auth status` says signed
@@ -50,6 +61,14 @@ function nextSteps(harness, status, host, sandbox) {
   return steps;
 }
 
+// What hid a file from this check, and what to do about it.
+function blockedBy(host) {
+  if (host === "agy") {
+    return "agy's terminal sandbox hides files outside the workspace. Run this check in your own terminal, or let agy run it outside the sandbox.";
+  }
+  return "a sandbox around this shell hides it. Run this check in your own terminal.";
+}
+
 export function renderSetup(report) {
   const lines = [];
   const node = report.node.supported ? "ok" : `needs ${MIN_NODE_MAJOR} or later`;
@@ -58,9 +77,9 @@ export function renderSetup(report) {
     lines.push("");
     lines.push(`${harness.title} (${harness.name})`);
     lines.push(
-      `  installed  ${harness.installed ? `yes, ${harness.version ?? "unknown version"} at ${harness.path}` : "no"}`,
+      `  installed  ${harness.installed === null ? `unknown, ${harness.path}` : harness.installed ? `yes, ${harness.version ?? "unknown version"} at ${harness.path}` : "no"}`,
     );
-    if (harness.installed) lines.push(`  signed in  ${yesNo(harness.loggedIn)}`);
+    if (harness.installed !== false) lines.push(`  signed in  ${yesNo(harness.loggedIn)}`);
     lines.push(`  ready      ${harness.ready ? "yes" : "no"}`);
     for (const step of harness.nextSteps) lines.push(`  next: ${step}`);
   }

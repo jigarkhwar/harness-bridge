@@ -51,6 +51,7 @@ for (const [name, c] of Object.entries(cases)) {
       path: `/fake/bin/${name}`,
       version,
       loggedIn: true,
+      blocked: null,
     });
     assert.deepEqual(calls.sort(), [versionCall, c.signedIn[0]].sort());
   });
@@ -73,8 +74,44 @@ for (const [name, c] of Object.entries(cases)) {
   test(`${name}: not installed runs nothing`, async () => {
     const { run, calls } = scriptedRun({});
     const status = await probe(harness, { env: {}, run, findExecutable: () => null });
-    assert.deepEqual(status, { name, installed: false, path: null, version: null, loggedIn: null });
+    assert.deepEqual(status, {
+      name,
+      installed: false,
+      path: null,
+      version: null,
+      loggedIn: null,
+      blocked: null,
+    });
     assert.deepEqual(calls, []);
+  });
+
+  test(`${name}: a sandbox that hides the CLI makes it unknown, not missing`, async () => {
+    const { run, calls } = scriptedRun({});
+    const status = await probe(harness, {
+      env: {},
+      run,
+      findExecutable: () => null,
+      findBlockedExecutable: (binary) => `/home/me/.local/bin/${binary}`,
+    });
+    assert.equal(status.installed, null);
+    assert.equal(status.path, `/home/me/.local/bin/${name}`);
+    assert.match(status.blocked, /is there, but this shell may not open it/);
+    assert.deepEqual(calls, []);
+  });
+
+  test(`${name}: a status command denied its files is unknown, not signed out`, async () => {
+    const { run } = scriptedRun({
+      [versionCall]: { code: 0, stdout: versionOut, stderr: "" },
+      [c.signedOut[0]]: {
+        code: 1,
+        stdout: "",
+        stderr:
+          "Error loading configuration: Failed to read config file: Operation not permitted (os error 1)",
+      },
+    });
+    const status = await probe(harness, { env: {}, run, findExecutable: installed });
+    assert.equal(status.loggedIn, null);
+    assert.match(status.blocked, /may not read its own files/);
   });
 }
 

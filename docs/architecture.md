@@ -125,7 +125,11 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 - A reviewer only reads: Codex's read-only sandbox, plan mode in Claude Code and agy.
 - Sandbox: the called CLI needs the network and its own sign-in. In Codex's `workspace-write`
   sandbox it has neither (seen live, see below); `setup` says so instead of "signed out". agy's
-  shell hides `claude` and Codex's sign-in after a plugin skill has run (backlog 018).
+  terminal sandbox (`enableTerminalSandbox` in `~/.gemini/config/config.json`, on by default here)
+  denies reading outside the workspace: `~/.local/share/claude`, where `~/.local/bin/claude`
+  points, and `~/.codex`. `setup` reports a CLI it can see but not open, or a status command
+  denied its files ("Operation not permitted"), as unknown with what to do, not as missing or
+  signed out (backlog 018). Calling a harness from agy needs a command run outside that sandbox.
 - Hooks are optional everywhere: agy has no `SessionEnd`, and Codex asks the user to trust plugin
   hooks.
 
@@ -180,7 +184,7 @@ and agy for the check and removed after it; Claude Code loaded them with `--plug
 | `claude -p --model haiku` | Ran `claude-haiku-4-5`: the alias is not the newest Haiku unless pinned |
 | Variables that mark a harness | Claude Code: `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`. Codex: `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_VERSION`. agy: `ANTIGRAVITY_CONVERSATION_ID`, `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_PROJECT_ID`. A child inherits all of them: Codex run from Claude Code still has `CLAUDECODE=1` |
 | agy's JSON answer | `{"conversation_id", "status", "response", "num_turns", "usage", …}` |
-| agy's shell after a plugin skill | `type claude` says "not found" though `~/.local/bin` is on PATH, and `codex login status` says signed out. In a conversation without the skill both worked. Cause unknown: backlog 018 |
+| agy's shell | `type claude` says "not found" though `~/.local/bin` is on PATH, and `codex login status` says signed out. Cause (backlog 018): agy's terminal sandbox, plugin skill or not. `ls ~/.local/share/claude/versions` and reading `~/.codex/config.toml` give "Operation not permitted"; `agy usage` fails the same way. The earlier run where `claude --version` worked is not explained |
 
 What changed because of it:
 - `detectHost` takes the nearest ancestor process named `claude`, `codex` or `agy`, since the
