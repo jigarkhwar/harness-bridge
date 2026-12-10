@@ -131,11 +131,16 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 
 ## Finding the script
 
-agy leaves `${CLAUDE_PLUGIN_ROOT}` in a skill as literal text, so a skill names the script by a
-path relative to its own folder, which every harness shows the model. Codex and agy filled
-`<skill-dir>/../../core/bin/bridge.mjs` in correctly; Claude Code (haiku) went one folder too far
-up, twice. Backlog 003 adds a `bridge` command on PATH and words the fallback path so it cannot
-be misread.
+A skill runs `bridge …`. `bridge setup --link` puts that command into `~/.local/bin`: a shell
+script, marked as harness-bridge's, that runs the copy of the bridge that made it, and says so when
+a plugin update removed that copy. `--unlink` removes it; neither touches a `bridge` that is not
+ours.
+
+Without `bridge` on PATH, or for `--link`, a skill runs its plugin's own copy,
+`node "<plugin-root>/core/bin/bridge.mjs"`. agy leaves `${CLAUDE_PLUGIN_ROOT}` in a skill as literal
+text, so the skill tells the model how to get `<plugin-root>` from the skill's base directory,
+which every harness shows it, with an example and no `..`. Worded as `<skill-dir>/../..`, Claude
+Code (haiku) went one folder too far up twice; worded so, it got the path right (2026-12-11).
 
 ## Installing
 
