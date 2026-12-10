@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { HARNESSES } from "./harness/index.mjs";
+import { MARKERS } from "./markers.mjs";
 
 /**
  * Which harness this process runs in, or null when it cannot tell.
@@ -23,13 +24,6 @@ export function detectHost(env, ancestry = []) {
     .map(([harness]) => harness);
   return marked.length === 1 ? marked[0] : null;
 }
-
-/** Variables each harness sets for the commands it runs (seen live on 2026-12-11). */
-export const MARKERS = {
-  claude: ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"],
-  codex: ["CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_TOOL_CALL_ID"],
-  agy: ["ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_AGENT"],
-};
 
 /** Codex marks commands it runs in its sandbox; there the network is off. */
 export function codexSandbox(env) {

@@ -115,8 +115,13 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 
 ## Safety
 
-- Recursion: the bridge sets `BRIDGE_DEPTH=1` for the harness it calls and refuses to run when it
-  is already set, so a reviewer that has the plugins cannot call the next harness.
+- Child environment (`core/src/child.mjs`): every harness CLI the bridge starts gets the
+  caller's environment without the variables that mark a process as inside Claude Code, Codex or
+  agy, and with stdin closed. The user's own settings (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`,
+  `ANTHROPIC_*`) pass through.
+- Recursion: the child gets `BRIDGE_DEPTH` one higher. A command that starts a harness session is
+  refused when `BRIDGE_DEPTH` is already set, so a reviewer that has the plugins cannot call the
+  next harness; `setup` still runs there.
 - A reviewer only reads: Codex's read-only sandbox, plan mode in Claude Code and agy.
 - Sandbox: the called CLI needs the network and its own sign-in. In Codex's `workspace-write`
   sandbox it has neither (seen live, see below); `setup` says so instead of "signed out". agy's

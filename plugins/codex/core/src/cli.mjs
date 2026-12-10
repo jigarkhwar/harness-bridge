@@ -1,12 +1,18 @@
 import { parseArgs } from "node:util";
 
+import { nestedRefusal } from "./child.mjs";
 import { renderSetup, setup } from "./commands/setup.mjs";
 import { HARNESS_NAMES } from "./harness/index.mjs";
 import { codexSandbox, detectHost } from "./host.mjs";
 import { findExecutable as findOnPath, processAncestry, run as runProcess } from "./proc.mjs";
 
 export const EXIT_OK = 0;
+export const EXIT_REFUSED = 1;
 export const EXIT_USAGE = 64;
+
+// Commands that start a harness session are refused inside a harness the bridge
+// started (see nestedRefusal). setup only asks for versions and sign-in state.
+const COMMANDS = { setup: { startsSession: false, run: runSetup } };
 
 const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json]
 
@@ -25,10 +31,18 @@ export async function main(argv, io) {
     io.stdout.write(USAGE);
     return command === undefined ? EXIT_USAGE : EXIT_OK;
   }
-  if (command !== "setup") {
+  if (!Object.hasOwn(COMMANDS, command)) {
     return usageError(io, `unknown command: ${command}`);
   }
+  const refusal = COMMANDS[command].startsSession ? nestedRefusal(io.env) : null;
+  if (refusal !== null) {
+    io.stderr.write(`bridge: ${refusal}\n`);
+    return EXIT_REFUSED;
+  }
+  return COMMANDS[command].run(rest, io);
+}
 
+async function runSetup(rest, io) {
   let options;
   try {
     ({ values: options } = parseArgs({
