@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { HARNESSES, probe } from "../core/src/harness/index.mjs";
-import { detectHost } from "../core/src/host.mjs";
+import { codexSandbox, detectHost } from "../core/src/host.mjs";
 
 /** A run() that answers by "<binary> <args>" and records every call. */
 function scriptedRun(answers) {
@@ -78,12 +78,38 @@ for (const [name, c] of Object.entries(cases)) {
   });
 }
 
-test("detectHost: Claude Code marks its children", () => {
+test("detectHost: the nearest harness process wins over inherited variables", () => {
+  const env = { CLAUDECODE: "1", CODEX_THREAD_ID: "t" };
+  const ancestry = [
+    "/bin/zsh",
+    "/opt/homebrew/Caskroom/codex/0.167.2/bin/codex",
+    "/bin/zsh",
+    "/x/MacOS/claude",
+  ];
+  assert.equal(detectHost(env, ancestry), "codex");
+  assert.equal(detectHost(env, ["/bin/zsh", "/x/claude.app/Contents/MacOS/claude"]), "claude");
+});
+
+test("detectHost: without a harness process, one harness's variables decide", () => {
   assert.equal(detectHost({ CLAUDECODE: "1" }), "claude");
+  assert.equal(detectHost({ CODEX_THREAD_ID: "t" }, ["/bin/zsh"]), "codex");
+  assert.equal(detectHost({ ANTIGRAVITY_CONVERSATION_ID: "c" }), "agy");
+});
+
+test("detectHost: variables of two harnesses and no process say nothing", () => {
+  assert.equal(detectHost({ CLAUDECODE: "1", ANTIGRAVITY_AGENT: "a" }), null);
+  assert.equal(detectHost({}), null);
 });
 
 test("detectHost: BRIDGE_HOST wins, unknown values are ignored", () => {
-  assert.equal(detectHost({ CLAUDECODE: "1", BRIDGE_HOST: "agy" }), "agy");
+  assert.equal(detectHost({ CLAUDECODE: "1", BRIDGE_HOST: "agy" }, ["/bin/codex"]), "agy");
   assert.equal(detectHost({ BRIDGE_HOST: "toString" }), null);
-  assert.equal(detectHost({}), null);
+});
+
+test("codexSandbox reads Codex's sandbox variables", () => {
+  assert.equal(codexSandbox({}), null);
+  assert.deepEqual(codexSandbox({ CODEX_SANDBOX: "seatbelt", CODEX_SANDBOX_NETWORK_DISABLED: "1" }), {
+    kind: "seatbelt",
+    networkDisabled: true,
+  });
 });

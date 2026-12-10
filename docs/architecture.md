@@ -85,9 +85,9 @@ Planned operations, each a method of every adapter (unverified rows are marked):
 | | Claude Code | Codex | agy |
 |---|---|---|---|
 | review | `claude -p`, plan mode, Anthropic code-review plugin | native `codex exec review --uncommitted / --base / --commit`, read-only sandbox | `agy -p --mode plan` with its code-review skill |
-| current session | `CLAUDE_CODE_SESSION_ID` (seen in the desktop app), else the newest transcript for the cwd | thread id from `codex app-server` (unverified) | `conversationId` from a `SessionStart` hook |
+| current session | `CLAUDE_CODE_SESSION_ID` (seen in the desktop app), else the newest transcript for the cwd | `CODEX_THREAD_ID` in the command's environment (seen live) | `ANTIGRAVITY_CONVERSATION_ID` in the command's environment (seen live) |
 | read transcript | `~/.claude/projects/<cwd>/<id>.jsonl` | `codex app-server` thread API, not rollout files | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` |
-| start session | `claude -p --output-format json` → `session_id` | `codex exec --json` → thread id | `agy -p --output-format json` → `conversation_id` (field seen in `agy usage --json`) |
+| start session | `claude -p --output-format json` → `session_id` (seen live) | `codex exec --json` → `thread.started.thread_id` (seen live) | `agy -p --output-format json` → `conversation_id` (seen live) |
 | resume | `claude --resume <id>` | `codex resume <id>` | `agy --conversation <id>` |
 | native import | — | from Claude Code: app-server `externalAgentConfig/import` | none for sessions |
 
@@ -118,16 +118,19 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 - Recursion: the bridge sets `BRIDGE_DEPTH=1` for the harness it calls and refuses to run when it
   is already set, so a reviewer that has the plugins cannot call the next harness.
 - A reviewer only reads: Codex's read-only sandbox, plan mode in Claude Code and agy.
-- Sandbox: the called CLI needs the network and its own sign-in. From Codex's `workspace-write`
-  sandbox the call probably needs escalation (unverified, backlog 002).
+- Sandbox: the called CLI needs the network and its own sign-in. In Codex's `workspace-write`
+  sandbox it has neither (seen live, see below); `setup` says so instead of "signed out". agy's
+  shell hides `claude` and Codex's sign-in after a plugin skill has run (backlog 018).
 - Hooks are optional everywhere: agy has no `SessionEnd`, and Codex asks the user to trust plugin
   hooks.
 
 ## Finding the script
 
-agy leaves `${CLAUDE_PLUGIN_ROOT}` in a skill as literal text. A skill therefore runs
-`node "<skill-dir>/../../core/bin/bridge.mjs" …` and lets the model fill in the folder of the
-SKILL.md, which Claude Code and Codex show it. Backlog 003 adds a `bridge` command on PATH.
+agy leaves `${CLAUDE_PLUGIN_ROOT}` in a skill as literal text, so a skill names the script by a
+path relative to its own folder, which every harness shows the model. Codex and agy filled
+`<skill-dir>/../../core/bin/bridge.mjs` in correctly; Claude Code (haiku) went one folder too far
+up, twice. Backlog 003 adds a `bridge` command on PATH and words the fallback path so it cannot
+be misread.
 
 ## Installing
 
@@ -148,6 +151,35 @@ agy cannot read `.claude-plugin/marketplace.json`: its marketplace format wants 
   to the model.
 - `bridge setup` against the real CLIs finds all three installed and signed in.
 - Not run: any skill inside a harness. See backlog 002.
+
+## Live check of 2026-12-11
+
+Backlog 002. Eleven model turns on the cheapest model of each vendor (Claude Code: haiku, about
+$0.06; Codex: `gpt-6-luna`; agy: `gemini-4-hydrogen` at low effort). Plugins were installed in Codex
+and agy for the check and removed after it; Claude Code loaded them with `--plugin-dir`.
+
+| Question | Answer |
+|---|---|
+| How a plugin skill is called | Claude Code `/agy:setup`; Codex `$claude:setup` (also in `codex exec`); agy `/claude:setup` (also in `agy -p`) |
+| Does the model find the script | Codex and agy: yes. Claude Code: the right folder was named to it, but it resolved `../..` one level too high both times; it only worked because the repository has `core/` at its root |
+| Arguments | agy passed `--json` written after `/claude:setup` on to the command. In Codex the skill was called without arguments |
+| Output shown as is | Codex and agy: yes. Claude Code (haiku) paraphrased it, once wrongly ("signed in as version 1.5.28") |
+| Our `codex` beside openai's in Claude Code | With `--plugin-dir`, ours answered `/codex:setup`. Both installed from marketplaces at once: not tried |
+| Codex's `workspace-write` sandbox | The commands run, but `claude auth status` reports signed out and `agy usage` cannot reach its server, though both are signed in. Codex sets `CODEX_SANDBOX=seatbelt` and `CODEX_SANDBOX_NETWORK_DISABLED=1`. The maintainer's own Codex runs `danger-full-access` |
+| `claude -p` inside Claude Code | Starts and works with `CLAUDECODE=1` set. It waits 3 s for stdin unless stdin is closed |
+| `claude -p --model haiku` | Ran `claude-haiku-4-5`: the alias is not the newest Haiku unless pinned |
+| Variables that mark a harness | Claude Code: `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`. Codex: `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_VERSION`. agy: `ANTIGRAVITY_CONVERSATION_ID`, `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_PROJECT_ID`. A child inherits all of them: Codex run from Claude Code still has `CLAUDECODE=1` |
+| agy's JSON answer | `{"conversation_id", "status", "response", "num_turns", "usage", …}` |
+| agy's shell after a plugin skill | `type claude` says "not found" though `~/.local/bin` is on PATH, and `codex login status` says signed out. In a conversation without the skill both worked. Cause unknown: backlog 018 |
+
+What changed because of it:
+- `detectHost` takes the nearest ancestor process named `claude`, `codex` or `agy`, since the
+  variables are inherited; the variables decide only when one harness has left them. Claude Code's
+  process is `…/claude.app/Contents/MacOS/claude` (seen); the process names of Codex and agy are
+  not yet seen.
+- `setup` reports Codex's sandbox and does not tell a sandboxed user to sign in.
+- The child environment (backlog 004) must drop all three harnesses' variables, close stdin and pin
+  models by full id, not by alias.
 
 ## Upstream and own parts
 

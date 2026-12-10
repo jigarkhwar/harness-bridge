@@ -8,7 +8,7 @@ holds, checked live where the task says so. The design they build is in
 | # | Task | Issue | Status | Depends on |
 |---|---|---|---|---|
 | 001 | [Skeleton and setup](001-skeleton-and-setup.md) | — | done | — |
-| 002 | [Live check of what is unverified](002-live-check.md) | #1 | todo | 001 |
+| 002 | [Live check of what is unverified](002-live-check.md) | #1 | done | 001 |
 | 003 | [`bridge` on PATH](003-bridge-on-path.md) | #2 | todo | 002 |
 | 004 | [Child environment and recursion guard](004-child-environment.md) | #3 | todo | 002 |
 | 005 | [Review with Codex](005-review-codex.md) | #4 | todo | 004 |
@@ -24,6 +24,7 @@ holds, checked live where the task says so. The design they build is in
 | 015 | [Stop-time review gate](015-stop-gate.md) | #14 | todo | 005, 008 |
 | 016 | [Replace openai's codex plugin in Claude Code](016-replace-openai-codex.md) | #15 | todo | 005, 008, 011, 012, 013, 014, 015 |
 | 017 | [Publish: GitHub, CI, release](017-publish.md) | #16 | in progress | maintainer's review |
+| 018 | [agy's shell after a plugin skill](018-agy-shell-after-skill.md) | #17 | todo | 002 |
 
 Order: 002 first, since its answers can change every task after it. Then review (005–008), then
 transfer (009–012), then what openai's plugin has and ours does not yet (013–016).

@@ -6,13 +6,13 @@ export const MIN_NODE_MAJOR = 20;
  * Reports whether each target harness can be called: its CLI is on PATH and signed in.
  * Changes nothing and starts no model turn.
  */
-export async function setup({ targets, host, nodeVersion, env, run, findExecutable }) {
+export async function setup({ targets, host, sandbox = null, nodeVersion, env, run, findExecutable }) {
   const nodeSupported = Number.parseInt(nodeVersion, 10) >= MIN_NODE_MAJOR;
   const harnesses = await Promise.all(
     targets.map(async (name) => {
       const harness = HARNESSES[name];
       const status = await probe(harness, { env, run, findExecutable });
-      return { ...status, title: harness.title, nextSteps: nextSteps(harness, status, host) };
+      return { ...status, title: harness.title, nextSteps: nextSteps(harness, status, host, sandbox) };
     }),
   );
   for (const harness of harnesses) {
@@ -20,16 +20,23 @@ export async function setup({ targets, host, nodeVersion, env, run, findExecutab
   }
   return {
     host,
+    sandbox,
     node: { version: nodeVersion, supported: nodeSupported },
     harnesses,
     ready: harnesses.every((harness) => harness.ready),
   };
 }
 
-function nextSteps(harness, status, host) {
+function nextSteps(harness, status, host, sandbox) {
   const steps = [];
   if (!status.installed) {
     steps.push(harness.installHint);
+  } else if (sandbox !== null && status.loggedIn !== true) {
+    // Seen live: in Codex's workspace-write sandbox `claude auth status` says signed
+    // out and `agy usage` cannot reach its server, though both are signed in.
+    steps.push(
+      `Codex ran this check in its sandbox (${sandbox.kind}${sandbox.networkDisabled ? ", network off" : ""}), which can hide a sign-in: allow it to run outside the sandbox and check again.`,
+    );
   } else if (status.loggedIn === false) {
     steps.push(harness.loginHint);
   } else if (status.loggedIn === null) {
