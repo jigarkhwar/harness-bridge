@@ -65,25 +65,33 @@ const SHELLS = {
   },
 };
 
-function family(platform) {
-  return platform === "win32" ? "win32" : "posix";
+// The vendors' installers cover macOS, Linux and Windows; another OS has none here.
+const FAMILIES = { darwin: "posix", linux: "posix", win32: "win32" };
+
+function installFor(harness, platform) {
+  const family = FAMILIES[platform];
+  return family === undefined ? undefined : harness.install?.[family];
 }
 
 /** What to run to install `harness` on `platform`, for a person to read. */
 export function installHint(harness, platform) {
-  const install = harness.install?.[family(platform)];
-  return install === undefined ? harness.installHint : `Install ${harness.title}: ${install.command}`;
+  if (harness.install === null) return harness.installHint;
+  const install = installFor(harness, platform);
+  return install === undefined
+    ? `Install ${harness.title} by its own documentation: the bridge has no installer for ${platform}`
+    : `Install ${harness.title}: ${install.command}`;
 }
 
 /**
  * How to install `harness` here, when this process can: the harness has an install
  * command for this platform, and its shell and every tool it needs are on PATH.
- * Returns { command, executable, args }, the shell and what to pass it, or null.
+ * Returns { command, executable, args, unset }: the shell, what to pass it and the
+ * variables to keep from it. Otherwise null.
  */
 export function installer(harness, { env, findExecutable, platform }) {
-  const install = harness.install?.[family(platform)];
+  const install = installFor(harness, platform);
   if (install === undefined) return null;
-  const shell = SHELLS[family(platform)];
+  const shell = SHELLS[FAMILIES[platform]];
   const executable = findExecutable(shell.binary, env, platform);
   const ready = install.needs.every((tool) => findExecutable(tool, env, platform) !== null);
   if (executable === null || !ready) return null;

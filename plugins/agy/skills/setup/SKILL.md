@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Check that the Antigravity CLI is installed and signed in, so the agy plugin can call it; offers to install a missing CLI, and can install or remove the `bridge` command. Use when the user runs agy:setup, or when another agy command says Antigravity is not ready.
+description: Check that the Antigravity CLI is installed and signed in, so the agy plugin can call it; offers to install a missing CLI when the bridge can, and can install or remove the `bridge` command. Use when the user runs agy:setup, or when another agy command says Antigravity is not ready.
 allowed-tools: Bash(bridge:*), Bash(node:*), AskUserQuestion
 ---
 

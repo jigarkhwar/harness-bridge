@@ -52,7 +52,7 @@ jobs:
 
   # Runs the vendors' real installers through `bridge setup --install`: no sign-in, no model.
   install:
-    needs: test
+    needs: [lint, test]
     strategy:
       fail-fast: false
       matrix:

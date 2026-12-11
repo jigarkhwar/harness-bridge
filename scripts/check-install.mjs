@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 const BRIDGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "core", "bin", "bridge.mjs");
 const target = process.argv[2];
 
+// setup exits 1 when an install leaves no CLI behind; the report then says why.
 function setup(...args) {
   const result = spawnSync(process.execPath, [BRIDGE, "setup", "--target", target, ...args], {
     encoding: "utf8",
@@ -17,7 +18,8 @@ function setup(...args) {
   });
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);
-  if (result.status !== 0) fail(`setup ${args.join(" ")} exited ${result.status}`);
+  const allowed = args.includes("--install") ? [0, 1] : [0];
+  if (!allowed.includes(result.status)) fail(`setup ${args.join(" ")} exited ${result.status}`);
   return result.stdout;
 }
 
