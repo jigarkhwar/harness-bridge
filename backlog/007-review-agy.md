@@ -12,5 +12,5 @@ Done when:
 - Tests with the fake CLI; one live run from Claude Code and one from Codex.
 
 Written and tested with fakes (2026-12-11); run live from a terminal; the runs from inside the other harnesses are not done. `agy` is asked in the prompt to use its code-review skill. Headless, it ends the turn on any
-permission it would have to ask for, so the skill's folder and a file with the diff join its
-workspace and it is told to run nothing (seen live 2026-12-11).
+permission it would have to ask for, so the skill's folder joins its workspace and `--settings`
+grants `git diff`, `log`, `show` and `status` for that session only (seen live 2026-12-11).

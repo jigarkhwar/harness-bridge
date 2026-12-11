@@ -162,7 +162,6 @@ async function runReview(rest, io) {
       run: io.run ?? runProcess,
       findExecutable: io.findExecutable ?? findOnPath,
       exists: io.exists,
-      writeDiff: io.writeDiff,
     },
   });
   if (result.error !== undefined) {

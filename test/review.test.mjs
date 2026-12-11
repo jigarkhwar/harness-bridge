@@ -116,14 +116,17 @@ test("agy: runs its code-review skill in plan mode", async () => {
   const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
   assert.equal(await review(streams, "--target", "agy", "--model", "m-2"), EXIT_OK);
   const { args } = calls[0];
-  assert.deepEqual(args.slice(0, 6), ["--mode", "plan", "--output-format", "json", "--model", "m-2"]);
+  assert.deepEqual(args.slice(0, 5), ["--mode", "plan", "--output-format", "json", "--settings"]);
+  assert.deepEqual(JSON.parse(args[5]).permissions.allow, [
+    "command(git diff)",
+    "command(git log)",
+    "command(git show)",
+    "command(git status)",
+  ]);
+  assert.deepEqual(args.slice(6, 8), ["--model", "m-2"]);
   const prompt = args.at(-1);
   assert.match(prompt, /code-review skill/);
   assert.match(prompt, /uncommitted/);
-  // The diff is in a file of the workspace, gone once the review is over.
-  const dir = args[args.lastIndexOf("--add-dir") + 1];
-  assert.ok(prompt.includes(path.join(dir, "changes.diff")));
-  assert.equal(fs.existsSync(dir), false);
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
 });
 
@@ -140,10 +143,18 @@ test("agy: the skill's directory joins the workspace when it is there", async ()
 });
 
 test("an empty answer is a failure, not a review", async () => {
-  const stdout = JSON.stringify({ conversation_id: "c-9", status: "SUCCESS", response: "" });
+  const stdout = JSON.stringify({
+    conversation_id: "c-9",
+    status: "SUCCESS",
+    response: "",
+    denied_actions: [{ action: "command" }],
+  });
   const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
   assert.equal(await review(streams, "--target", "agy"), EXIT_REFUSED);
-  assert.match(streams.stderr.text, /empty review[\s\S]*agy --conversation c-9/);
+  assert.match(
+    streams.stderr.text,
+    /empty review.*refused permission for command[\s\S]*agy --conversation c-9/,
+  );
 });
 
 test("codex: a verdict line wins over the missing heading and is not printed", async () => {

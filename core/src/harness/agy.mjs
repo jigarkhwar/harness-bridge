@@ -3,6 +3,11 @@ import path from "node:path";
 import { parseJson } from "../json.mjs";
 import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
+// What a review may run, granted for its session only and saved nowhere (--settings).
+const REVIEW_SETTINGS = JSON.stringify({
+  permissions: { allow: ["diff", "log", "show", "status"].map((name) => `command(git ${name})`) },
+});
+
 /** Google Antigravity CLI (`agy`). */
 export const agy = {
   name: "agy",
@@ -36,19 +41,19 @@ export const agy = {
     // Headless, agy cannot ask for a permission: it denies it and ends the turn. The skill
     // lives outside the repository, so its directory joins the workspace.
     skillDirs: (home) => [path.join(home, ".agents", "skills", "code-review")],
-    // A command it may not run ends the turn too, so it is given the diff to read.
-    needsDiffFile: true,
-    args({ base, commit, focus, model, skillDirs = [], diffFile }) {
-      const args = ["--mode", "plan", "--output-format", "json"];
+    args({ base, commit, focus, model, skillDirs = [] }) {
+      const args = ["--mode", "plan", "--output-format", "json", "--settings", REVIEW_SETTINGS];
       if (model !== undefined) args.push("--model", model);
-      for (const dir of [...skillDirs, path.dirname(diffFile)]) args.push("--add-dir", dir);
-      const prompt = `Use your code-review skill if you have one. The diff to review is in the file ${diffFile}: read it and the files it names, and run no command. ${reviewInstructions({ base, commit, focus })}`;
+      for (const dir of skillDirs) args.push("--add-dir", dir);
+      const prompt = `Use your code-review skill if you have one. Run only git diff, log, show and status, from the current directory (no -C), one per call, without && or pipes; any other command ends the review. Start with the list of changed files, then take their diffs file by file. ${reviewInstructions({ base, commit, focus })}`;
       return [...args, "-p", prompt];
     },
     parse(stdout) {
       const answer = parseJson(stdout);
       if (answer?.status !== "SUCCESS" || typeof answer.response !== "string") return null;
-      return { ...splitVerdict(answer.response), sessionId: answer.conversation_id };
+      // What it asked for and was refused: the reason when the answer is empty.
+      const denied = (answer.denied_actions ?? []).map((entry) => entry.action);
+      return { ...splitVerdict(answer.response), sessionId: answer.conversation_id, denied };
     },
     resume: (id) => `agy --conversation ${id}`,
   },
