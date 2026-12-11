@@ -58,7 +58,7 @@ export async function review({ target, base, commit, focus, model, system }) {
   if (answer === null) return { error: failure(harness, result), ran: true };
   const resume = harness.review.resume(answer.sessionId);
   // A harness may report success and say nothing, e.g. after a permission it could not ask for.
-  if (answer.text === "" && answer.findings === null) {
+  if (answer.text === "" && answer.findings !== false) {
     const denied = answer.denied?.length ? `: it was refused permission for ${answer.denied.join(", ")}` : "";
     return { error: `${harness.title} returned an empty review${denied}\nSee why: ${resume}` };
   }

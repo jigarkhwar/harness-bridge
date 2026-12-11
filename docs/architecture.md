@@ -95,7 +95,7 @@ Each install command is the vendor's own installer for the platform: macOS and L
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| command | `claude -p "/code-review …"`, `dontAsk` mode, edits and `git --output` denied | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff is in a file, and `--settings` denies every command and write for that session |
+| command | `claude -p "/code-review …"`, `dontAsk` mode, `git` reads allowed, edits and `git --output` denied | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff is in a file, and `--settings` denies every command and write for that session |
 | findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text; with `--focus`, the verdict line | the verdict line |
 
 Claude Code's reviewer is its own `/code-review` skill: Anthropic's `code-review` plugin reviews

@@ -46,7 +46,10 @@ export const codex = {
       if (typeof sessionId !== "string" || typeof text !== "string") return null;
       // The native targets head their findings; nothing asks them for a verdict line.
       const headed = FINDINGS_HEADER.test(text);
-      if (focus === undefined) return { text: text.trim(), sessionId, findings: headed };
+      if (focus === undefined) {
+        // An empty answer says nothing about findings.
+        return { text: text.trim(), sessionId, findings: text.trim() === "" ? null : headed };
+      }
       // With --focus the prompt asks for one, and without it nothing is known.
       const answer = splitVerdict(text);
       return { ...answer, sessionId, findings: answer.findings ?? (headed || null) };

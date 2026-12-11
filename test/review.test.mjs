@@ -89,7 +89,7 @@ test("codex: --focus becomes instructions, since the native targets take none", 
   assert.match(prompt, /Focus on: error paths/);
 });
 
-test("claude: runs the code-review skill in plan mode and strips the verdict line", async () => {
+test("claude: runs the code-review skill read-only and strips the verdict line", async () => {
   const stdout = JSON.stringify({
     type: "result",
     subtype: "success",
@@ -104,7 +104,7 @@ test("claude: runs the code-review skill in plan mode and strips the verdict lin
   assert.match(prompt, /^\/code-review main\.\.\.HEAD /);
   assert.match(prompt, /BRIDGE-VERDICT: clean/);
   assert.deepEqual(rest.slice(0, 4), ["--output-format", "json", "--permission-mode", "dontAsk"]);
-  assert.ok(!rest.includes("--allowedTools"));
+  assert.match(rest[rest.indexOf("--allowedTools") + 1], /^Bash\(git diff:\*\)/);
   assert.match(rest[rest.indexOf("--disallowedTools") + 1], /Bash\(git \*--output\*\)/);
   assert.equal(streams.stdout.text, "Bug in a.js:1.\n\nResume: claude --resume s-1\n");
 });
@@ -213,6 +213,11 @@ test("an answer without a session id is not understood", async () => {
   const stdout = JSON.stringify({ result: "Fine.", is_error: false });
   const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
   assert.equal(await review(streams, "--target", "claude"), EXIT_REFUSED);
+});
+
+test("codex: an empty answer is a failure, not a clean review", async () => {
+  const { streams } = machine({ answer: { code: 0, stdout: codexEvents(""), stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex"), EXIT_REFUSED);
 });
 
 test("a model name may carry a context suffix", async () => {

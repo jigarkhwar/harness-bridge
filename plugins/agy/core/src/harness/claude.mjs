@@ -34,13 +34,15 @@ export const claude = {
       const command = range === "" ? "/code-review" : `/code-review ${range}`;
       const args = [
         "-p",
-        `${command} ${reviewInstructions({ base, commit, focus })}`,
+        `${command} Run one git command per call (diff, log, show or status), without && or pipes. ${reviewInstructions({ base, commit, focus })}`,
         "--output-format",
         "json",
-        // Read-only commands need no rule; whatever else would ask is refused. An allow
-        // rule for git would also let `git diff --output=<file>` write.
+        // Whatever would ask is refused. A deny rule wins over an allow rule, so these git
+        // commands cannot write through `--output`.
         "--permission-mode",
         "dontAsk",
+        "--allowedTools",
+        "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)",
         "--disallowedTools",
         "Edit,Write,NotebookEdit,Bash(git *--output*)",
       ];
