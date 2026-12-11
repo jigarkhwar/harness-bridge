@@ -12,6 +12,7 @@ function io(overrides = {}) {
     stdout: capture(),
     stderr: capture(),
     nodeVersion: "25.9.0",
+    platform: "darwin",
     processAncestry: () => [],
     ...overrides,
   };

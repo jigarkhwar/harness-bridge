@@ -5,9 +5,11 @@ import process from "node:process";
 import { test } from "node:test";
 
 import { ancestryFrom, findBlockedExecutable, findExecutable, run } from "../core/src/proc.mjs";
-import { tempDir } from "./support.mjs";
+import { posixOnly, tempDir } from "./support.mjs";
 
-test("findExecutable skips PATH entries it cannot use", (t) => {
+test("findExecutable skips PATH entries it cannot use", {
+  skip: posixOnly("execute bits and folder permissions"),
+}, (t) => {
   const root = tempDir(t);
   const notADir = path.join(root, "file");
   fs.writeFileSync(notADir, "");
@@ -91,7 +93,9 @@ test("ancestryFrom walks parents up, keeping spaces in paths", () => {
   assert.deepEqual(ancestryFrom("  7  7 loop\n", 7), ["loop"]);
 });
 
-test("findBlockedExecutable names a link on PATH whose target this process may not open", (t) => {
+test("findBlockedExecutable names a link on PATH whose target this process may not open", {
+  skip: posixOnly("folder permissions deny a link's target"),
+}, (t) => {
   const root = tempDir(t);
   const share = path.join(root, "share");
   fs.mkdirSync(share);
