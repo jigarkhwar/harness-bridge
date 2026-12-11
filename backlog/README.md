@@ -26,6 +26,7 @@ holds, checked live where the task says so. The design they build is in
 | 017 | [Publish: GitHub, CI, release](017-publish.md) | #16 | in progress | maintainer's review |
 | 018 | [agy's shell after a plugin skill](018-agy-shell-after-skill.md) | #17 | done | 002 |
 | 019 | [Live check: what 002 left open](019-live-check-rest.md) | #18 | done | 002 |
+| 020 | [Setup installs a missing CLI](020-setup-install.md) | #20 | done | 001 |
 
 Order: 002 first, since its answers can change every task after it. Then review (005–008), then
 transfer (009–012), then what openai's plugin has and ours does not yet (013–016).

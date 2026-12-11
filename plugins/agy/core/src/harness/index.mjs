@@ -15,10 +15,13 @@ export const HARNESS_NAMES = Object.keys(HARNESSES);
  * `blocked` says what this process was not allowed to read, when a sandbox around
  * it hid the CLI or its sign-in; `installed` or `loggedIn` is then null, not false.
  */
-export async function probe(harness, { env, run, findExecutable, findBlockedExecutable = () => null }) {
-  const path = findExecutable(harness.binary, env);
+export async function probe(
+  harness,
+  { env, platform, run, findExecutable, findBlockedExecutable = () => null },
+) {
+  const path = findExecutable(harness.binary, env, platform);
   if (path === null) {
-    const hidden = findBlockedExecutable(harness.binary, env);
+    const hidden = findBlockedExecutable(harness.binary, env, platform);
     return {
       name: harness.name,
       installed: hidden === null ? false : null,
@@ -43,4 +46,55 @@ export async function probe(harness, { env, run, findExecutable, findBlockedExec
     loggedIn: denied ? null : harness.parseAuth(auth),
     blocked: denied ? `\`${harness.binary} ${harness.authArgs.join(" ")}\` may not read its own files` : null,
   };
+}
+
+// An installer downloads and unpacks a CLI: give it far longer than a status check.
+const INSTALL_TIMEOUT_MS = 600_000;
+const INSTALL_OUTPUT_LINES = 20;
+
+// How an install command runs: Windows has PowerShell, every other system has sh.
+const SHELLS = {
+  posix: { binary: "sh", args: (command) => ["-c", command] },
+  win32: {
+    binary: "powershell",
+    args: (command) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+  },
+};
+
+function family(platform) {
+  return platform === "win32" ? "win32" : "posix";
+}
+
+/** What to run to install `harness` on `platform`, for a person to read. */
+export function installHint(harness, platform) {
+  const install = harness.install?.[family(platform)];
+  return install === undefined ? harness.installHint : `Install ${harness.title}: ${install.command}`;
+}
+
+/**
+ * How to install `harness` here, when this process can: the harness has an install
+ * command for this platform, and its shell and every tool it needs are on PATH.
+ * Returns { command, executable, args }, the shell and what to pass it, or null.
+ */
+export function installer(harness, { env, findExecutable, platform }) {
+  const install = harness.install?.[family(platform)];
+  if (install === undefined) return null;
+  const shell = SHELLS[family(platform)];
+  const executable = findExecutable(shell.binary, env, platform);
+  const ready = install.needs.every((tool) => findExecutable(tool, env, platform) !== null);
+  if (executable === null || !ready) return null;
+  return { command: install.command, executable, args: shell.args(install.command) };
+}
+
+/**
+ * Runs a plan from `installer` in the child environment. Returns { command, code,
+ * output }, `output` being the installer's last lines.
+ */
+export async function runInstall({ command, executable, args }, { env, run }) {
+  const result = await run(executable, args, {
+    env: childEnvironment(env),
+    timeoutMs: INSTALL_TIMEOUT_MS,
+  });
+  const lines = `${result.stdout}${result.stderr}${result.error ?? ""}`.trimEnd().split("\n");
+  return { command, code: result.code, output: lines.slice(-INSTALL_OUTPUT_LINES).join("\n") };
 }

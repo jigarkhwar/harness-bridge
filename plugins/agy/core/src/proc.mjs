@@ -3,27 +3,34 @@ import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+// Windows finds a command by its extension: PATHEXT lists them, and this is its default.
+const WINDOWS_PATHEXT = ".COM;.EXE;.BAT;.CMD";
+
 /** The paths `name` would have in each PATH entry, in order. */
-function* pathCandidates(name, env) {
-  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
-    if (dir !== "") yield path.join(dir, name);
+function* pathCandidates(name, env, platform) {
+  const windows = platform === "win32";
+  const extensions = windows ? (env.PATHEXT || WINDOWS_PATHEXT).split(";").filter((ext) => ext !== "") : [""];
+  for (const dir of (env.PATH ?? "").split(windows ? ";" : ":")) {
+    if (dir === "") continue;
+    for (const ext of extensions) yield path.join(dir, `${name}${ext.toLowerCase()}`);
   }
 }
 
 /** Finds an executable on PATH without running a shell. Returns its path, or null. */
-export function findExecutable(name, env) {
-  for (const candidate of pathCandidates(name, env)) {
-    if (isExecutableFile(candidate)) return candidate;
+export function findExecutable(name, env, platform = process.platform) {
+  for (const candidate of pathCandidates(name, env, platform)) {
+    if (isExecutableFile(candidate, platform)) return candidate;
   }
   return null;
 }
 
 // A PATH entry may name a file or a directory we cannot read; stat then throws
-// ENOTDIR or EACCES, and the entry is simply not a match.
-function isExecutableFile(candidate) {
+// ENOTDIR or EACCES, and the entry is simply not a match. Windows has no execute
+// bit: the extension made it a candidate.
+function isExecutableFile(candidate, platform) {
   try {
     const stat = statSync(candidate);
-    return stat.isFile() && (stat.mode & 0o111) !== 0;
+    return stat.isFile() && (platform === "win32" || (stat.mode & 0o111) !== 0);
   } catch {
     return false;
   }
@@ -34,8 +41,8 @@ function isExecutableFile(candidate) {
  * agy's terminal sandbox lets a command see ~/.local/bin/claude but not the file in
  * ~/.local/share it links to (seen live on 2026-12-11): findExecutable skips it.
  */
-export function findBlockedExecutable(name, env) {
-  for (const candidate of pathCandidates(name, env)) {
+export function findBlockedExecutable(name, env, platform = process.platform) {
+  for (const candidate of pathCandidates(name, env, platform)) {
     if (isDeniedLink(candidate)) return candidate;
   }
   return null;
@@ -87,7 +94,13 @@ export function ancestryFrom(psOutput, startPid) {
  */
 export function run(command, args, { env, cwd, timeoutMs = 20_000, graceMs = 2_000 } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"] });
+    let child;
+    try {
+      child = spawnChild(command, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      resolve({ stdout: "", stderr: "", timedOut: false, code: null, error: error.message });
+      return;
+    }
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -117,4 +130,13 @@ export function run(command, args, { env, cwd, timeoutMs = 20_000, graceMs = 2_0
     child.on("error", (error) => finish({ code: null, error: error.message }));
     child.on("close", (code) => finish({ code }));
   });
+}
+
+// Windows starts a .cmd or .bat file (npm's shims) only through cmd.exe, and Node
+// refuses to spawn one without a shell. The arguments the bridge passes are its own.
+function spawnChild(command, args, options) {
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(command)) {
+    return spawn(`"${command}"`, args, { ...options, shell: true });
+  }
+  return spawn(command, args, options);
 }

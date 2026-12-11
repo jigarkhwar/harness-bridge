@@ -5,7 +5,11 @@ export const claude = {
   name: "claude",
   title: "Claude Code",
   binary: "claude",
-  installHint: "Install Claude Code: curl -fsSL https://claude.ai/install.sh | bash",
+  // The official native installers (code.claude.com/docs/en/setup).
+  install: {
+    posix: { command: "curl -fsSL https://claude.ai/install.sh | bash", needs: ["curl", "bash"] },
+    win32: { command: "irm https://claude.ai/install.ps1 | iex", needs: [] },
+  },
   loginHint: "Sign in: claude auth login",
   versionArgs: ["--version"],
   // "2.1.280 (Claude Code)"

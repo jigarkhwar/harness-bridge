@@ -6,6 +6,8 @@ export const agy = {
   title: "Antigravity",
   binary: "agy",
   installHint: "Install the Antigravity CLI (agy) and run `agy install`",
+  // No install command the bridge can run: none in `agy --help` or its changelog.
+  install: null,
   loginHint: "Sign in: run `agy` once and follow its sign-in prompt",
   versionArgs: ["--version"],
   // "1.5.24"

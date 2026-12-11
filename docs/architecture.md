@@ -53,7 +53,8 @@ Claude Code and `plugin.json` at its root for Codex and agy. The version lives i
 ## The bridge module
 
 Skills are thin: each one runs a single `bridge` command with the target harness filled in, and
-shows its output as is. All behaviour is behind the bridge's interface:
+shows its output as is. The one exception is setup: when the bridge can install a missing CLI, it
+asks the user, and on a yes runs the same command again with `--install`. All behaviour is behind the bridge's interface:
 
 ```text
 bridge setup     [--target claude|codex|agy] [--json]
@@ -72,11 +73,18 @@ bridge jobs      [list | show <id> | cancel <id>]                               
 ## The harness seam
 
 Each harness is one adapter in `core/src/harness/`. In 0.1.0 an adapter is declarative: binary,
-install and sign-in hints, the version and status commands and their parsers. `probe()` runs only
-those commands, never a model turn.
+install and sign-in hints, the version and status commands and their parsers, and the install
+command, if the bridge can run one. `probe()` runs only the version and status commands, never a
+model turn. `setup --install` runs the install command, and only for a CLI that is missing, when
+the shell (`sh`, or `powershell` on Windows) and the tools the command needs are on PATH, and
+outside Codex's sandbox. The setup skill asks the user first, as openai's `/codex:setup` does.
+Each install command is the vendor's own installer for the platform: macOS and Linux run it with
+`sh -c`, Windows with `powershell -NoProfile -ExecutionPolicy Bypass -Command`.
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
+| install, macOS and Linux | `curl -fsSL https://claude.ai/install.sh \| bash` | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh` | none: the hint says what to do |
+| install, Windows | `irm https://claude.ai/install.ps1 \| iex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` | none |
 | version | `claude --version` | `codex --version` | `agy --version` |
 | signed in | `claude auth status --json` → `loggedIn` | `codex login status`, exit 0 | `agy usage --json` → `status: SUCCESS` |
 
@@ -211,3 +219,11 @@ What changed because of it:
   `plugin.json` and `skills/`.
 - Own: one core for three plugins built by a script, the harness seam with an adapter per harness,
   transfer through a brief, `skills/` instead of `commands/`, the recursion guard.
+
+## Windows
+
+On Windows `bridge setup` finds a CLI by the extensions in `PATHEXT` (`claude.exe`, npm's
+`codex.cmd`), with no execute bit, and starts a `.cmd` or `.bat` through `cmd.exe`, as Node
+requires. `--link` and `--unlink` are refused there, since the command they write is a sh script:
+skills run the plugin's own copy. Host detection reads `ps`, which Windows lacks, so the host is
+unknown there. None of this has run on Windows yet: only tests that stand in for it on macOS.

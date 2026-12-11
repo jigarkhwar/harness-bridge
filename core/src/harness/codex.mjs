@@ -3,7 +3,11 @@ export const codex = {
   name: "codex",
   title: "Codex",
   binary: "codex",
-  installHint: "Install Codex: brew install codex",
+  // The official standalone installers (README of openai/codex).
+  install: {
+    posix: { command: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", needs: ["curl"] },
+    win32: { command: "irm https://chatgpt.com/codex/install.ps1 | iex", needs: [] },
+  },
   loginHint: "Sign in: codex login",
   versionArgs: ["--version"],
   // "codex-cli 0.167.2"
