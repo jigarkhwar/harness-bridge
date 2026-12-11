@@ -117,8 +117,10 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 
 - Child environment (`core/src/child.mjs`): every harness CLI the bridge starts gets the
   caller's environment without the variables that mark a process as inside Claude Code, Codex or
-  agy, and with stdin closed. The user's own settings (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`,
-  `ANTHROPIC_*`) pass through.
+  agy, and with stdin closed. Claude Code's session variables go by prefix (`CLAUDE_CODE_*`), but
+  not the settings that pick the account, provider and limits (`CLAUDE_CODE_OAUTH_TOKEN`,
+  `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS`, …); Codex's and agy's go by name, as
+  seen. The user's own settings (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `ANTHROPIC_*`) pass through.
 - Recursion: the child gets `BRIDGE_DEPTH` one higher. A command that starts a harness session is
   refused when `BRIDGE_DEPTH` is already set, so a reviewer that has the plugins cannot call the
   next harness; `setup` still runs there.
