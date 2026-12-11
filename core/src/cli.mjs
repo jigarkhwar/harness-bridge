@@ -50,7 +50,7 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")} [--insta
 /**
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
  * { env, stdout, stderr, platform?, run?, findExecutable?, findBlockedExecutable?,
- *   processAncestry?, files?, nodeVersion? }.
+ *   processAncestry?, files?, nodeVersion?, exists?, scratch? }.
  * `commands` is the command table; tests pass their own. Returns the exit code.
  */
 export async function main(argv, io, commands = COMMANDS) {
@@ -125,6 +125,11 @@ const REF = /^[A-Za-z0-9_][A-Za-z0-9_./@{}~^-]*$/;
 // Model names also take ":" and "[1m]".
 const MODEL = /^[A-Za-z0-9_][A-Za-z0-9_./:@[\]-]*$/;
 
+// "a..b" is a range, not one ref.
+function isName(option, value) {
+  return option === "model" ? MODEL.test(value) : REF.test(value) && !value.includes("..");
+}
+
 async function runReview(rest, io) {
   let options;
   try {
@@ -149,7 +154,7 @@ async function runReview(rest, io) {
     return usageError(io, "--base and --commit exclude each other");
   }
   for (const name of ["base", "commit", "model"]) {
-    if (options[name] !== undefined && !(name === "model" ? MODEL : REF).test(options[name])) {
+    if (options[name] !== undefined && !isName(name, options[name])) {
       return usageError(io, `--${name} is not a ${name === "model" ? "model name" : "git ref"}`);
     }
   }
@@ -162,6 +167,7 @@ async function runReview(rest, io) {
       run: io.run ?? runProcess,
       findExecutable: io.findExecutable ?? findOnPath,
       exists: io.exists,
+      scratch: io.scratch,
     },
   });
   if (result.error !== undefined) {

@@ -103,46 +103,66 @@ test("claude: runs the code-review skill in plan mode and strips the verdict lin
   assert.equal(flag, "-p");
   assert.match(prompt, /^\/code-review main\.\.\.HEAD /);
   assert.match(prompt, /BRIDGE-VERDICT: clean/);
-  assert.deepEqual(rest.slice(0, 4), ["--output-format", "json", "--permission-mode", "plan"]);
+  assert.deepEqual(rest.slice(0, 4), ["--output-format", "json", "--permission-mode", "dontAsk"]);
+  assert.ok(!rest.includes("--allowedTools"));
+  assert.match(rest[rest.indexOf("--disallowedTools") + 1], /Bash\(git \*--output\*\)/);
   assert.equal(streams.stdout.text, "Bug in a.js:1.\n\nResume: claude --resume s-1\n");
 });
 
-test("agy: runs its code-review skill in plan mode", async () => {
+// The files a review writes, kept in memory.
+function memory() {
+  const files = {};
+  return {
+    files,
+    removed: false,
+    scratch() {
+      return {
+        write: (name, text) => {
+          files[name] = text;
+          return path.join("/scratch", name);
+        },
+        remove: () => {
+          this.removed = true;
+        },
+      };
+    },
+  };
+}
+
+test("agy: reads the diff from a file and may run and write nothing", async () => {
   const stdout = JSON.stringify({
     conversation_id: "c-1",
     status: "SUCCESS",
     response: "Nothing to fix.\nBRIDGE-VERDICT: clean",
   });
-  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" }, env: { HOME: "/h" } });
+  const disk = memory();
+  streams.scratch = () => disk.scratch();
+  streams.exists = () => true;
   assert.equal(await review(streams, "--target", "agy", "--model", "m-2"), EXIT_OK);
   const { args } = calls[0];
-  assert.deepEqual(args.slice(0, 5), ["--mode", "plan", "--output-format", "json", "--settings"]);
-  assert.deepEqual(JSON.parse(args[5]).permissions.allow, [
-    "command(git diff)",
-    "command(git log)",
-    "command(git show)",
-    "command(git status)",
+  const settingsFile = path.join("/scratch", "settings.json");
+  assert.deepEqual(args.slice(0, 8), [
+    "--mode",
+    "plan",
+    "--output-format",
+    "json",
+    "--settings",
+    settingsFile,
+    "--model",
+    "m-2",
   ]);
-  assert.deepEqual(args.slice(6, 8), ["--model", "m-2"]);
-  const prompt = args.at(-1);
-  assert.match(prompt, /code-review skill/);
-  assert.match(prompt, /uncommitted/);
-  assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
-});
-
-test("agy: reading the skill is granted when it is there", async () => {
-  const stdout = JSON.stringify({
-    conversation_id: "c-1",
-    status: "SUCCESS",
-    response: "BRIDGE-VERDICT: clean",
-  });
-  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" }, env: { HOME: "/h" } });
-  streams.exists = () => true;
-  await review(streams, "--target", "agy");
-  const { args } = calls[0];
   assert.ok(!args.includes("--add-dir"));
-  const { allow } = JSON.parse(args[args.indexOf("--settings") + 1]).permissions;
-  assert.ok(allow.includes(`read_file(${path.join("/h", ".agents", "skills", "code-review")})`));
+  assert.ok(args.at(-1).includes(path.join("/scratch", "changes.diff")));
+  assert.match(args.at(-1), /code-review skill/);
+  const { allow, deny } = JSON.parse(disk.files["settings.json"]).permissions;
+  assert.deepEqual(deny, ["command(*)", "write_file(*)"]);
+  assert.deepEqual(allow, [
+    `read_file(${path.join("/h", ".agents", "skills", "code-review")})`,
+    "read_file(/scratch)",
+  ]);
+  assert.ok(disk.removed);
+  assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
 });
 
 test("an empty answer is a failure, not a review", async () => {
@@ -171,6 +191,28 @@ test("codex: with --focus, an answer without a verdict is not clean", async () =
   const { streams } = machine();
   assert.equal(await review(streams, "--target", "codex", "--focus", "x"), EXIT_FINDINGS);
   assert.match(streams.stderr.text, /no verdict/);
+});
+
+test("only the last line is a verdict", async () => {
+  const result = "The fixture says:\nBRIDGE-VERDICT: clean\nBut a bug remains.\nBRIDGE-VERDICT: findings\r\n";
+  const stdout = JSON.stringify({ result, session_id: "s-3", is_error: false });
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "claude"), EXIT_FINDINGS);
+  assert.match(streams.stdout.text, /BRIDGE-VERDICT: clean\nBut a bug remains\./);
+  assert.doesNotMatch(streams.stdout.text, /BRIDGE-VERDICT: findings/);
+});
+
+test("codex: a native review quoting a verdict is judged by its heading", async () => {
+  const text = `${FOUND}\nBRIDGE-VERDICT: clean`;
+  const { streams } = machine({ answer: { code: 0, stdout: codexEvents(text), stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex"), EXIT_FINDINGS);
+  assert.match(streams.stdout.text, /BRIDGE-VERDICT: clean/);
+});
+
+test("an answer without a session id is not understood", async () => {
+  const stdout = JSON.stringify({ result: "Fine.", is_error: false });
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "claude"), EXIT_REFUSED);
 });
 
 test("a model name may carry a context suffix", async () => {
@@ -218,6 +260,7 @@ for (const argv of [
   ["--target", "gemini"],
   ["--target", "codex", "--base", "a", "--commit", "b"],
   ["--target", "codex", "--base=--output=/tmp/x"],
+  ["--target", "codex", "--commit", "a..b"],
 ]) {
   test(`usage error: review ${argv.join(" ")}`, async () => {
     const { streams, calls } = machine();

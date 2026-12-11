@@ -9,7 +9,7 @@ Done when:
 - `bridge review --target codex` runs Codex's native review in its read-only sandbox:
   `--uncommitted` by default, `--base <ref>` and `--commit <sha>` when given.
 - `--focus` and `--model` are passed through; nothing else picks a model.
-- Codex's review text comes back verbatim, followed by `codex resume <id>`.
+- Codex's review text comes back as it is (but for a verdict line asked for with `--focus`), followed by `codex resume <id>`.
 - Exit codes tell "no findings", "findings" and "failed" apart; the skill shows the output and
   fixes nothing.
 - An empty diff is reported without calling Codex.

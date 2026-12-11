@@ -37,16 +37,19 @@ export const claude = {
         `${command} ${reviewInstructions({ base, commit, focus })}`,
         "--output-format",
         "json",
+        // Read-only commands need no rule; whatever else would ask is refused. An allow
+        // rule for git would also let `git diff --output=<file>` write.
         "--permission-mode",
-        "plan",
-        "--allowedTools",
-        "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)",
+        "dontAsk",
+        "--disallowedTools",
+        "Edit,Write,NotebookEdit,Bash(git *--output*)",
       ];
       return model === undefined ? args : [...args, "--model", model];
     },
     parse(stdout) {
       const answer = parseJson(stdout);
       if (answer?.is_error !== false || typeof answer.result !== "string") return null;
+      if (typeof answer.session_id !== "string") return null;
       return { ...splitVerdict(answer.result), sessionId: answer.session_id };
     },
     resume: (id) => `claude --resume ${id}`,

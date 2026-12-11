@@ -66,7 +66,7 @@ bridge jobs      [list | show <id> | cancel <id>]                               
 
 - Exit codes: 0 done, 1 failed (a refused `--link`, or an install that left no CLI), 64 usage
   error, and 2 when `review` found something. A review that does not say whether it did exits 2 too.
-- The output of the called harness is passed on verbatim, followed by the command that resumes its
+- The output of the called harness is passed on, without the verdict line the bridge asked for, followed by the command that resumes its
   session.
 - The model is never chosen by the bridge: without `--model` the called harness uses its default.
 - `main(argv, io)` takes every effect through `io` (`env`, `stdout`, `stderr`, `run`,
@@ -95,13 +95,13 @@ Each install command is the vendor's own installer for the platform: macOS and L
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| command | `claude -p "/code-review …"`, plan mode, `git` reads allowed | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; `git diff`, `log`, `show` and `status` granted for the session with `--settings`, as headless agy ends the turn on a command it may not run |
-| findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text | the verdict line |
+| command | `claude -p "/code-review …"`, `dontAsk` mode, edits and `git --output` denied | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff is in a file, and `--settings` denies every command and write for that session |
+| findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text; with `--focus`, the verdict line | the verdict line |
 
 Claude Code's reviewer is its own `/code-review` skill: Anthropic's `code-review` plugin reviews
 only GitHub pull requests. Codex's native targets take no instructions, so with `--focus` the
 target is described in words instead. On Windows an npm-installed CLI is a `.cmd` file; a `--focus`
-text with a quote, `%` or `!` is refused there.
+text with a quote, `%`, `!` or a line break is refused there.
 
 Planned operations, each a method of every adapter (unverified rows are marked):
 
@@ -146,7 +146,7 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 - Recursion: the child gets `BRIDGE_DEPTH` one higher. A command that starts a harness session is
   refused when `BRIDGE_DEPTH` is already set, so a reviewer that has the plugins cannot call the
   next harness; `setup` still runs there.
-- A reviewer only reads: Codex's read-only sandbox, plan mode in Claude Code and agy.
+- A reviewer only reads: Codex's read-only sandbox, `dontAsk` mode in Claude Code, and no commands or writes for agy.
 - Sandbox: the called CLI needs the network and its own sign-in. In Codex's `workspace-write`
   sandbox it has neither (seen live, see below); `setup` says so instead of "signed out". agy's
   terminal sandbox (`enableTerminalSandbox` in `~/.gemini/config/config.json`, on by default here)

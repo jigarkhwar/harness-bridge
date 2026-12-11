@@ -43,12 +43,13 @@ export const codex = {
         if (event?.type === "thread.started") sessionId = event.thread_id;
         if (event?.type === "item.completed" && event.item?.type === "agent_message") text = event.item.text;
       }
-      if (sessionId === null || text === null) return null;
-      // With --focus the prompt asks for a verdict line, and without one nothing is known.
-      // The native targets head their findings instead.
+      if (typeof sessionId !== "string" || typeof text !== "string") return null;
+      // The native targets head their findings; nothing asks them for a verdict line.
+      const headed = FINDINGS_HEADER.test(text);
+      if (focus === undefined) return { text: text.trim(), sessionId, findings: headed };
+      // With --focus the prompt asks for one, and without it nothing is known.
       const answer = splitVerdict(text);
-      const heading = FINDINGS_HEADER.test(text) || (focus === undefined ? false : null);
-      return { ...answer, sessionId, findings: answer.findings ?? heading };
+      return { ...answer, sessionId, findings: answer.findings ?? (headed || null) };
     },
     resume: (id) => `codex resume ${id}`,
   },

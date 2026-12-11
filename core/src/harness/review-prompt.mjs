@@ -1,6 +1,6 @@
 /** What the bridge says to a reviewer that has no native review command. */
 
-const VERDICT = /^[ \t*_`]*BRIDGE-VERDICT:[ \t*_`]*(findings|clean)[ \t*_`.]*$/im;
+const VERDICT = /^[ \t*_`]*BRIDGE-VERDICT:[ \t*_`]*(findings|clean)[ \t*_`.]*$/i;
 
 /** The changes under review, in words. */
 export function describeChanges({ base, commit }) {
@@ -22,12 +22,14 @@ export function reviewInstructions({ base, commit, focus }) {
   return lines.join(" ");
 }
 
-/** The review without its verdict line, and what that line said (null without one). */
+/**
+ * The review without its verdict line, and what that line said (null without one). Only
+ * the last line counts: a review may quote a verdict from the code it reads.
+ */
 export function splitVerdict(text) {
-  const match = text.match(VERDICT);
-  if (match === null) return { text: text.trim(), findings: null };
-  return {
-    text: text.replace(VERDICT, "").trim(),
-    findings: match[1].toLowerCase() === "findings",
-  };
+  const body = text.trim();
+  const cut = body.lastIndexOf("\n") + 1;
+  const match = body.slice(cut).trim().match(VERDICT);
+  if (match === null) return { text: body, findings: null };
+  return { text: body.slice(0, cut).trim(), findings: match[1].toLowerCase() === "findings" };
 }
