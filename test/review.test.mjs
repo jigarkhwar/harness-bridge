@@ -243,6 +243,26 @@ test("codex: an empty answer is a failure, not a clean review", async () => {
   assert.equal(await review(streams, "--target", "codex"), EXIT_REFUSED);
 });
 
+test("codex: a heading means findings even beside a clean verdict", async () => {
+  const stdout = codexEvents(`${FOUND}\nBRIDGE-VERDICT: clean`);
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex", "--focus", "x"), EXIT_FINDINGS);
+});
+
+test("codex: a failed turn is not a review", async () => {
+  const stdout = `${codexEvents("Let me look.")}\n${JSON.stringify({ type: "turn.failed" })}`;
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex"), EXIT_REFUSED);
+});
+
+test("with nothing uncommitted and no main branch, a base is asked for", async () => {
+  const { streams, calls } = machine();
+  streams.run = async (_command, args) => ({ code: args[0] === "status" ? 0 : 1, stdout: "", stderr: "" });
+  assert.equal(await review(streams, "--target", "codex"), EXIT_REFUSED);
+  assert.match(streams.stderr.text, /pass --base/);
+  assert.deepEqual(calls, []);
+});
+
 test("a model name may carry a context suffix", async () => {
   const { streams, calls } = machine();
   await review(streams, "--target", "codex", "--model", "sonnet[1m]");

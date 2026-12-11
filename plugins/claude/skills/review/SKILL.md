@@ -35,7 +35,8 @@ Then:
 - A review takes minutes, up to 30: longer than a foreground command may be allowed. Unless the
   change is tiny, one or two files, run it in the background if you can, and wait for it.
 - Reply with the command's output in a code block, unchanged. Do not summarize or reword it.
-- Exit code 2 means the review found something: it is a result, not a failure. Do not run it again.
+- Exit code 2 means the review found something, or did not say whether it did: it is a result,
+  not a failure. Do not run it again.
 - Fix nothing unless the user then asks for it.
 - If it says Claude Code is not installed or not signed in, tell the user to run `claude:setup`.
 - Run no other command than these.

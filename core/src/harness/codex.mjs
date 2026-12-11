@@ -40,6 +40,8 @@ export const codex = {
       let text = null;
       for (const line of stdout.split("\n")) {
         const event = parseJson(line);
+        // A failed turn is no review, whatever was said before it failed.
+        if (event?.type === "turn.failed") return null;
         if (event?.type === "thread.started") sessionId = event.thread_id;
         if (event?.type === "item.completed" && event.item?.type === "agent_message") text = event.item.text;
       }
@@ -52,7 +54,8 @@ export const codex = {
       }
       // With --focus the prompt asks for one, and without it nothing is known.
       const answer = splitVerdict(text);
-      return { ...answer, sessionId, findings: answer.findings ?? (headed || null) };
+      // A heading lists findings, whatever the verdict line says.
+      return { ...answer, sessionId, findings: headed ? true : answer.findings };
     },
     resume: (id) => `codex resume ${id}`,
   },

@@ -30,7 +30,11 @@ export async function review({ target, base, commit, focus, model, system }) {
   if (base === undefined && commit === undefined) {
     const status = await hasChanges({ git, env, run });
     if (status.error !== undefined) return status;
-    if (!status.value) base = await defaultBranch({ git, env, run });
+    if (!status.value) {
+      base = await defaultBranch({ git, env, run });
+      // Not "nothing to review": the branch may hold commits nobody compared.
+      if (base === undefined) return { error: "nothing is uncommitted and no main branch was found: pass --base <ref>" };
+    }
   }
   const changes = await hasChanges({ git, base, commit, env, run });
   if (changes.error !== undefined) return changes;
@@ -55,6 +59,8 @@ export async function review({ target, base, commit, focus, model, system }) {
     }
     const args = harness.review.args({ base, commit, focus, model, diffFile, settingsFile });
     result = await run(executable, args, { env: childEnvironment(env), timeoutMs: REVIEW_TIMEOUT_MS });
+  } catch (error) {
+    return { error: `could not prepare the review: ${error.message}` };
   } finally {
     work?.remove();
   }
