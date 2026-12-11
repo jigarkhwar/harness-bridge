@@ -139,7 +139,7 @@ test("agy: reads the diff from a file and may run and write nothing", async () =
   assert.deepEqual(deny, ["command(*)", "write_file(*)"]);
   assert.deepEqual(allow, [
     `read_file(${path.join("/h", ".agents", "skills", "code-review")})`,
-    "read_file(/scratch)",
+    `read_file(${path.join("/scratch")})`,
   ]);
   assert.ok(disk.removed);
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
@@ -163,7 +163,7 @@ test("claude: reads the diff from a file and runs no command", async () => {
   assert.match(prompt, /BRIDGE-VERDICT: clean/);
   assert.deepEqual(rest, [
     "--add-dir",
-    "/scratch",
+    path.join("/scratch"),
     "--output-format",
     "json",
     "--permission-mode",

@@ -33,7 +33,8 @@ export async function review({ target, base, commit, focus, model, system }) {
     if (!status.value) {
       base = await defaultBranch({ git, env, run });
       // Not "nothing to review": the branch may hold commits nobody compared.
-      if (base === undefined) return { error: "nothing is uncommitted and no main branch was found: pass --base <ref>" };
+      if (base === undefined)
+        return { error: "nothing is uncommitted and no main branch was found: pass --base <ref>" };
     }
   }
   const changes = await hasChanges({ git, base, commit, env, run });
