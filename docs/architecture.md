@@ -179,10 +179,10 @@ and agy for the check and removed after it; Claude Code loaded them with `--plug
 |---|---|
 | How a plugin skill is called | Claude Code `/agy:setup`; Codex `$claude:setup` (also in `codex exec`); agy `/claude:setup` (also in `agy -p`) |
 | Does the model find the script | Codex and agy: yes. Claude Code: the right folder was named to it, but it resolved `../..` one level too high both times; it only worked because the repository has `core/` at its root |
-| Arguments | agy passed `--json` written after `/claude:setup` on to the command. In Codex the skill was called without arguments: open, backlog 019 |
+| Arguments | agy passed `--json` written after `/claude:setup` on to the command. In Codex `$claude:setup --json` passed `--json` on too (019) |
 | Output shown as is | Codex and agy: yes. Claude Code (haiku) paraphrased it, once wrongly ("signed in as version 1.5.28") |
-| Our `codex` beside openai's in Claude Code | With `--plugin-dir`, ours answered `/codex:setup`. Both installed from marketplaces at once: open, backlog 019 |
-| Codex's `workspace-write` sandbox | The commands run, but `claude auth status` reports signed out and `agy usage` cannot reach its server, though both are signed in. Codex sets `CODEX_SANDBOX=seatbelt` and `CODEX_SANDBOX_NETWORK_DISABLED=1`. The maintainer's own Codex runs `danger-full-access`. Which escalation Codex asks for: open, backlog 019 |
+| Our `codex` beside openai's in Claude Code | With `--plugin-dir`, ours answered `/codex:setup`. Both installed from marketplaces (019): both load, but Claude Code lists one `codex:setup`, and openai's answered; ours cannot be reached by that name. openai's was installed first; the other order was not tried |
+| Codex's `workspace-write` sandbox | The commands run, but `claude auth status` reports signed out and `agy usage` cannot reach its server, though both are signed in. Codex sets `CODEX_SANDBOX=seatbelt` and `CODEX_SANDBOX_NETWORK_DISABLED=1`. The maintainer's own Codex runs `danger-full-access`. Asked to, Codex reruns the command with escalated permissions: an approval request of kind `command` with the model's reason and the choices `accept`, `acceptWithExecpolicyAmendment` (always allow this exact command) and `cancel` (019, through `codex app-server`). Outside the sandbox `setup` said signed in yes. `codex exec` cannot escalate, and the model knows it and does not ask. The skill as written runs no second command, so it never asks on its own |
 | `claude -p` inside Claude Code | Starts and works with `CLAUDECODE=1` set. It waits 3 s for stdin unless stdin is closed |
 | `claude -p --model haiku` | Ran `claude-haiku-4-5`: the alias is not the newest Haiku unless pinned |
 | Variables that mark a harness | Claude Code: `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`. Codex: `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_VERSION`. agy: `ANTIGRAVITY_CONVERSATION_ID`, `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_PROJECT_ID`. A child inherits all of them: Codex run from Claude Code still has `CLAUDECODE=1` |
@@ -199,6 +199,8 @@ What changed because of it:
   as unknown, not signed out, and does not tell a sandboxed user to sign in.
 - The child environment (backlog 004) must drop all three harnesses' variables, close stdin and pin
   models by full id, not by alias.
+- Replacing openai's plugin (backlog 016) means removing or disabling `codex@openai-codex`: while
+  both are installed, its commands shadow ours of the same name.
 
 ## Upstream and own parts
 
