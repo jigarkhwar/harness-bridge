@@ -6,7 +6,7 @@ review, or hand your session over to it.
 The command names the harness you call, as in openai's `codex` plugin: in Claude Code you type
 `/codex:review` or `/agy:review`, in Codex `$claude:review`, in agy `/codex:review`.
 
-**Status 0.1.0:** only `setup` works. Review, transfer and jobs are in the [backlog](backlog/README.md);
+**Status 0.1.1:** only `setup` works. Review, transfer and jobs are in the [backlog](backlog/README.md);
 the design is in [docs/architecture.md](docs/architecture.md).
 
 ## Install
@@ -16,17 +16,17 @@ release:
 
 ```bash
 # Claude Code
-claude plugin marketplace add 'https://github.com/jigarkhwar/harness-bridge.git#v0.1.0'
+claude plugin marketplace add 'https://github.com/jigarkhwar/harness-bridge.git#v0.1.1'
 claude plugin install agy@harness-bridge
 
 # Codex
-codex plugin marketplace add jigarkhwar/harness-bridge --ref v0.1.0
+codex plugin marketplace add jigarkhwar/harness-bridge --ref v0.1.1
 codex plugin add claude@harness-bridge
 codex plugin add agy@harness-bridge
 
 # agy: one URL per plugin
-agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.0/plugins/claude
-agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.0/plugins/codex
+agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.1/plugins/claude
+agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.1/plugins/codex
 ```
 
 Without the ref (`jigarkhwar/harness-bridge`, `…/tree/main/…`) you get `main`. A clone works too:
