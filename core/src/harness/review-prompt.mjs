@@ -12,6 +12,7 @@ export function describeChanges({ base, commit }) {
 export function reviewInstructions({ base, commit, focus }) {
   const lines = [
     `Review ${describeChanges({ base, commit })}.`,
+    "Look for what should stop it from being merged: bugs, security holes, lost data, unhandled failures. Report each with its file and line, what goes wrong and how to fix it; no style remarks.",
     "Only read: change no file and run no command that changes anything.",
   ];
   if (focus !== undefined) lines.push(`Focus on: ${focus}`);

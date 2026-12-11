@@ -18,7 +18,8 @@ Pass on what the user asked for:
 - something to look at: `--focus "<text>"`;
 - a model the user named: `--model <id>`. Never pick one yourself.
 
-Without `--base` or `--commit` the uncommitted changes are reviewed.
+Without `--base` or `--commit` the uncommitted changes are reviewed, or, when there are none, the
+current branch against the main one.
 
 Run the same arguments with this plugin's own copy instead when the shell says `bridge` is not
 found or when `bridge` says its copy is gone:
@@ -31,8 +32,8 @@ node "<plugin-root>/core/bin/bridge.mjs" review --target claude
 for `/a/b/claude/skills/review` it is `/a/b/claude`. Write the path out in full; do not use `..`.
 
 Then:
-- A review takes minutes, up to 30: longer than a foreground command may be allowed. Run it in
-  the background if you can, and wait for it.
+- A review takes minutes, up to 30: longer than a foreground command may be allowed. Unless the
+  change is tiny, one or two files, run it in the background if you can, and wait for it.
 - Reply with the command's output in a code block, unchanged. Do not summarize or reword it.
 - Exit code 2 means the review found something: it is a result, not a failure. Do not run it again.
 - Fix nothing unless the user then asks for it.

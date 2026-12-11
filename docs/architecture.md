@@ -95,13 +95,15 @@ Each install command is the vendor's own installer for the platform: macOS and L
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| command | `claude -p "/code-review …"`, `dontAsk` mode, `git` reads allowed, edits and `git --output` denied | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff is in a file, and `--settings` denies every command and write for that session |
+| command | `claude -p`, the diff in a file; `dontAsk` mode, commands and edits denied | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff in a file, and `--settings` denies every command and write for that session |
 | findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text; with `--focus`, the verdict line | the verdict line |
 
-Claude Code's reviewer is its own `/code-review` skill: Anthropic's `code-review` plugin reviews
-only GitHub pull requests. Codex's native targets take no instructions, so with `--focus` the
-target is described in words instead. On Windows an npm-installed CLI is a `.cmd` file; a `--focus`
-text with a quote, `%`, `!` or a line break is refused there.
+As openai's codex plugin does for its own reviewer, the bridge collects the changes: `git` runs
+in the bridge, and Claude Code and agy only read the diff and the files it names. Neither has an
+OS sandbox here, and a `git` command they may run can write any file with `--output`. Unlike that
+plugin, which gives a large change as a summary and lets the reviewer run `git`, the file always
+holds the whole diff. With nothing uncommitted and no target, the branch is reviewed against the
+main one, as there. Codex keeps its native review in its read-only sandbox.
 
 Planned operations, each a method of every adapter (unverified rows are marked):
 

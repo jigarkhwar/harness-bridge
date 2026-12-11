@@ -37,7 +37,7 @@ const answers = {
 // A review: the command is recognized by what marks it, since the prompt varies.
 const reviews = {
   claude: () =>
-    call.startsWith("-p /code-review") &&
+    call.startsWith("-p The diff to review") &&
     ok(`${JSON.stringify({ is_error: false, result: "Fine.\nBRIDGE-VERDICT: clean", session_id: "s-1" })}\n`),
   codex: () =>
     call.startsWith("exec -s read-only review --json") &&

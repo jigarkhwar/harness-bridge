@@ -89,26 +89,6 @@ test("codex: --focus becomes instructions, since the native targets take none", 
   assert.match(prompt, /Focus on: error paths/);
 });
 
-test("claude: runs the code-review skill read-only and strips the verdict line", async () => {
-  const stdout = JSON.stringify({
-    type: "result",
-    subtype: "success",
-    is_error: false,
-    result: "Bug in a.js:1.\nBRIDGE-VERDICT: findings",
-    session_id: "s-1",
-  });
-  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
-  assert.equal(await review(streams, "--target", "claude", "--base", "main"), EXIT_FINDINGS);
-  const [flag, prompt, ...rest] = calls[0].args;
-  assert.equal(flag, "-p");
-  assert.match(prompt, /^\/code-review main\.\.\.HEAD /);
-  assert.match(prompt, /BRIDGE-VERDICT: clean/);
-  assert.deepEqual(rest.slice(0, 4), ["--output-format", "json", "--permission-mode", "dontAsk"]);
-  assert.match(rest[rest.indexOf("--allowedTools") + 1], /^Bash\(git diff:\*\)/);
-  assert.match(rest[rest.indexOf("--disallowedTools") + 1], /Bash\(git \*--output\*\)/);
-  assert.equal(streams.stdout.text, "Bug in a.js:1.\n\nResume: claude --resume s-1\n");
-});
-
 // The files a review writes, kept in memory.
 function memory() {
   const files = {};
@@ -163,6 +143,49 @@ test("agy: reads the diff from a file and may run and write nothing", async () =
   ]);
   assert.ok(disk.removed);
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
+});
+
+test("claude: reads the diff from a file and runs no command", async () => {
+  const stdout = JSON.stringify({
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    result: "Bug in a.js:1.\nBRIDGE-VERDICT: findings",
+    session_id: "s-1",
+  });
+  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  const disk = memory();
+  streams.scratch = () => disk.scratch();
+  assert.equal(await review(streams, "--target", "claude", "--base", "main"), EXIT_FINDINGS);
+  const [flag, prompt, ...rest] = calls[0].args;
+  assert.equal(flag, "-p");
+  assert.ok(prompt.includes(path.join("/scratch", "changes.diff")));
+  assert.match(prompt, /BRIDGE-VERDICT: clean/);
+  assert.deepEqual(rest, [
+    "--add-dir",
+    "/scratch",
+    "--output-format",
+    "json",
+    "--permission-mode",
+    "dontAsk",
+    "--disallowedTools",
+    "Bash,Edit,Write,NotebookEdit",
+  ]);
+  assert.deepEqual(Object.keys(disk.files), ["changes.diff"]);
+  assert.ok(disk.removed);
+  assert.equal(streams.stdout.text, "Bug in a.js:1.\n\nResume: claude --resume s-1\n");
+});
+
+test("with nothing uncommitted, the branch is reviewed against the main one", async () => {
+  const { streams, calls } = machine();
+  const run = streams.run;
+  streams.run = async (command, args, options) => {
+    if (command === "/bin/git" && args[0] === "status") return { code: 0, stdout: "", stderr: "" };
+    if (args[0] === "symbolic-ref") return { code: 0, stdout: "refs/remotes/origin/main\n", stderr: "" };
+    return run(command, args, options);
+  };
+  assert.equal(await review(streams, "--target", "codex"), EXIT_OK);
+  assert.deepEqual(calls[0].args.slice(-2), ["--base", "origin/main"]);
 });
 
 test("an empty answer is a failure, not a review", async () => {

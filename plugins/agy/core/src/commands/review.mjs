@@ -26,13 +26,16 @@ export async function review({ target, base, commit, focus, model, system }) {
   }
   const git = findExecutable("git", env, platform);
   if (git === null) return { error: "git is not on PATH" };
+  // As openai's codex plugin: with nothing uncommitted, the branch is what there is to review.
+  if (base === undefined && commit === undefined) {
+    const status = await hasChanges({ git, env, run });
+    if (status.error !== undefined) return status;
+    if (!status.value) base = await defaultBranch({ git, env, run });
+  }
   const changes = await hasChanges({ git, base, commit, env, run });
   if (changes.error !== undefined) return changes;
   if (!changes.value) return { empty: true };
 
-  const rootCommit =
-    commit !== undefined &&
-    (await run(git, ["rev-parse", "--verify", "--quiet", `${commit}^`], { env })).code !== 0;
   const home = env.HOME || env.USERPROFILE;
   const skillDirs = !home ? [] : (harness.review.skillDirs?.(home) ?? []).filter(exists);
   let work;
@@ -46,9 +49,11 @@ export async function review({ target, base, commit, focus, model, system }) {
       work = scratch();
       diffFile = work.write("changes.diff", diff.value);
       const readable = [...skillDirs, path.dirname(diffFile)];
-      settingsFile = work.write("settings.json", harness.review.settings({ readable }));
+      if (harness.review.settings !== undefined) {
+        settingsFile = work.write("settings.json", harness.review.settings({ readable }));
+      }
     }
-    const args = harness.review.args({ base, commit, rootCommit, focus, model, diffFile, settingsFile });
+    const args = harness.review.args({ base, commit, focus, model, diffFile, settingsFile });
     result = await run(executable, args, { env: childEnvironment(env), timeoutMs: REVIEW_TIMEOUT_MS });
   } finally {
     work?.remove();
@@ -103,6 +108,18 @@ async function diffText({ git, base, commit, env, run }) {
     parts.push(result.stdout);
   }
   return { value: parts.join("\n") };
+}
+
+// The branch a review without a target compares with, or undefined when none is found.
+async function defaultBranch({ git, env, run }) {
+  const head = await run(git, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], { env });
+  const remote = head.code === 0 ? head.stdout.trim().replace("refs/remotes/", "") : "";
+  for (const name of [remote, "main", "master", "trunk"]) {
+    if (name === "") continue;
+    const found = await run(git, ["rev-parse", "--verify", "--quiet", name], { env });
+    if (found.code === 0) return name;
+  }
+  return undefined;
 }
 
 // Whether there is anything to review, so that no turn is spent on an empty diff.

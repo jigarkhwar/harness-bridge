@@ -1,8 +1,7 @@
+import path from "node:path";
+
 import { parseJson } from "../json.mjs";
 import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
-
-// git's empty tree: what a root commit, which has no parent, is compared with.
-const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 /** Claude Code (`claude`). */
 export const claude = {
@@ -24,27 +23,23 @@ export const claude = {
     const status = parseJson(stdout);
     return typeof status?.loggedIn === "boolean" ? status.loggedIn : null;
   },
-  // Claude Code's own code-review skill, which takes a ref range. Anthropic's
-  // code-review plugin reviews only GitHub pull requests, so it cannot be used here.
+  // As openai's codex plugin does for its own reviewer, the bridge collects the changes and
+  // the reviewer only reads. Claude Code's /code-review runs git itself, which has no OS
+  // sandbox here: `git diff --output=<file>` writes anywhere.
   review: {
-    args({ base, commit, rootCommit, focus, model }) {
-      const parent = rootCommit ? EMPTY_TREE : `${commit}^`;
-      const range =
-        base !== undefined ? `${base}...HEAD` : commit !== undefined ? `${parent}..${commit}` : "";
-      const command = range === "" ? "/code-review" : `/code-review ${range}`;
+    needsDiffFile: true,
+    args({ base, commit, focus, model, diffFile }) {
       const args = [
         "-p",
-        `${command} Run one git command per call (diff, log, show or status), without && or pipes. ${reviewInstructions({ base, commit, focus })}`,
+        `The diff to review is in the file ${diffFile}: read it and the repository files it names. ${reviewInstructions({ base, commit, focus })}`,
+        "--add-dir",
+        path.dirname(diffFile),
         "--output-format",
         "json",
-        // Whatever would ask is refused. A deny rule wins over an allow rule, so these git
-        // commands cannot write through `--output`.
         "--permission-mode",
         "dontAsk",
-        "--allowedTools",
-        "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)",
         "--disallowedTools",
-        "Edit,Write,NotebookEdit,Bash(git *--output*)",
+        "Bash,Edit,Write,NotebookEdit",
       ];
       return model === undefined ? args : [...args, "--model", model];
     },
