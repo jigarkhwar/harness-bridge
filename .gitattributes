@@ -1,0 +1,2 @@
+# Every text file is LF on every OS: build.mjs --check compares bytes.
+* text=auto eol=lf
