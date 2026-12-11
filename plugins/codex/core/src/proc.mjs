@@ -133,10 +133,25 @@ export function run(command, args, { env, cwd, timeoutMs = 20_000, graceMs = 2_0
 }
 
 // Windows starts a .cmd or .bat file (npm's shims) only through cmd.exe, and Node
-// refuses to spawn one without a shell. The arguments the bridge passes are its own.
+// refuses to spawn one without a shell, which joins the arguments as they are.
 function spawnChild(command, args, options) {
   if (process.platform === "win32" && /\.(cmd|bat)$/i.test(command)) {
-    return spawn(`"${command}"`, args, { ...options, shell: true });
+    return spawn(`"${command}"`, args.map(quoteForCmd), { ...options, shell: true });
   }
   return spawn(command, args, options);
+}
+
+/**
+ * `argument` as cmd.exe hands it on unchanged. A review prompt and a --focus text are
+ * the user's words, so what quoting cannot carry is refused rather than run: a quote,
+ * `%` and `!` (expanded inside quotes) and a line break.
+ */
+export function quoteForCmd(argument) {
+  if (/["%!\r\n]/.test(argument)) {
+    throw new Error(
+      'cmd.exe cannot pass this to a .cmd file: it holds ", %, ! or a line break. Install the CLI with its native installer.',
+    );
+  }
+  // A trailing backslash would escape the closing quote.
+  return `"${argument.replace(/(\\+)$/, "$1$1")}"`;
 }

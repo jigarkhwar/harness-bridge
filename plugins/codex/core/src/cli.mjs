@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 
 import { nestedRefusal } from "./child.mjs";
 import { defaultBinDir, link, nodeFiles, renderLink, unlink } from "./commands/link.mjs";
+import { review } from "./commands/review.mjs";
 import { renderSetup, setup } from "./commands/setup.mjs";
 import { HARNESS_NAMES } from "./harness/index.mjs";
 import { codexSandbox, detectHost } from "./host.mjs";
@@ -16,17 +17,23 @@ import {
 
 export const EXIT_OK = 0;
 export const EXIT_REFUSED = 1;
+export const EXIT_FINDINGS = 2;
 export const EXIT_USAGE = 64;
 
 // Commands that start a harness session are refused inside a harness the bridge
 // started (see nestedRefusal). setup only asks for versions and sign-in state.
-const COMMANDS = { setup: { startsSession: false, run: runSetup } };
+const COMMANDS = {
+  setup: { startsSession: false, run: runSetup },
+  review: { startsSession: true, run: runReview },
+};
 
 // The copy of the bridge that is running: what `setup --link` points `bridge` at.
 const ENTRY = path.resolve(fileURLToPath(new URL("../bin/bridge.mjs", import.meta.url)));
 
 const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")} [--install]] [--json]
        bridge setup --link | --unlink [--bin-dir <dir>] [--json]
+       bridge review --target ${HARNESS_NAMES.join("|")} [--base <ref> | --commit <sha>]
+                     [--focus <text>] [--model <id>]
 
   setup           Check that the target harness CLI is installed and signed in.
                   Without --target, checks all of them.
@@ -35,12 +42,15 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")} [--insta
   setup --link    Put a \`bridge\` command into --bin-dir (default ~/.local/bin) that runs
                   this copy of the bridge. Never replaces a file that is not its own.
   setup --unlink  Remove that command again.
+  review          Ask the target to review the uncommitted changes of this repository,
+                  or those since --base, or those of --commit. Starts one session there.
+                  Exit 0 no findings, 2 findings, 1 failed.
 `;
 
 /**
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
  * { env, stdout, stderr, platform?, run?, findExecutable?, findBlockedExecutable?,
- *   processAncestry?, files?, nodeVersion? }.
+ *   processAncestry?, files?, nodeVersion?, exists?, scratch? }.
  * `commands` is the command table; tests pass their own. Returns the exit code.
  */
 export async function main(argv, io, commands = COMMANDS) {
@@ -108,6 +118,76 @@ async function runSetup(rest, io) {
   // An install that leaves no CLI behind failed, whatever the installer's exit code.
   const failed = report.harnesses.some((harness) => harness.installRun !== null && !harness.installRun.found);
   return failed ? EXIT_REFUSED : EXIT_OK;
+}
+
+// A ref goes into git and into the reviewer's command line: no option, no spaces.
+const REF = /^[A-Za-z0-9_][A-Za-z0-9_./@{}~^-]*$/;
+// Model names also take ":" and "[1m]".
+const MODEL = /^[A-Za-z0-9_][A-Za-z0-9_./:@[\]-]*$/;
+
+// "a..b" is a range, not one ref.
+function isName(option, value) {
+  return option === "model" ? MODEL.test(value) : REF.test(value) && !value.includes("..");
+}
+
+async function runReview(rest, io) {
+  let options;
+  try {
+    ({ values: options } = parseArgs({
+      args: rest,
+      options: {
+        target: { type: "string" },
+        base: { type: "string" },
+        commit: { type: "string" },
+        focus: { type: "string" },
+        model: { type: "string" },
+      },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch (error) {
+    return usageError(io, error.message);
+  }
+  if (options.target === undefined) return usageError(io, "review needs --target");
+  if (!HARNESS_NAMES.includes(options.target)) return usageError(io, `unknown target: ${options.target}`);
+  if (options.base !== undefined && options.commit !== undefined) {
+    return usageError(io, "--base and --commit exclude each other");
+  }
+  for (const name of ["base", "commit", "model"]) {
+    if (options[name] !== undefined && !isName(name, options[name])) {
+      return usageError(io, `--${name} is not a ${name === "model" ? "model name" : "git ref"}`);
+    }
+  }
+
+  const result = await review({
+    ...options,
+    system: {
+      env: io.env,
+      platform: io.platform ?? process.platform,
+      run: io.run ?? runProcess,
+      findExecutable: io.findExecutable ?? findOnPath,
+      exists: io.exists,
+      scratch: io.scratch,
+    },
+  });
+  if (result.error !== undefined) {
+    const sandbox = codexSandbox(io.env);
+    const hint =
+      result.ran && sandbox?.networkDisabled
+        ? "\nCodex runs this in its sandbox, with the network off: allow it to run outside the sandbox."
+        : "";
+    io.stderr.write(`bridge: ${result.error}${hint}\n`);
+    return EXIT_REFUSED;
+  }
+  if (result.empty) {
+    io.stdout.write("Nothing to review: there are no changes.\n");
+    return EXIT_OK;
+  }
+  io.stdout.write(`${result.text}\n\nResume: ${result.resume}\n`);
+  if (result.findings === null) {
+    io.stderr.write("bridge: the review gave no verdict; read it for findings.\n");
+  }
+  return result.findings === false ? EXIT_OK : EXIT_FINDINGS;
 }
 
 // setup --link | --unlink: the `bridge` command on PATH.

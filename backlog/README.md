@@ -11,9 +11,9 @@ holds, checked live where the task says so. The design they build is in
 | 002 | [Live check of what is unverified](002-live-check.md) | #1 | done | 001 |
 | 003 | [`bridge` on PATH](003-bridge-on-path.md) | #2 | done | 002 |
 | 004 | [Child environment and recursion guard](004-child-environment.md) | #3 | done | 002 |
-| 005 | [Review with Codex](005-review-codex.md) | #4 | todo | 004 |
-| 006 | [Review with Claude Code](006-review-claude.md) | #5 | todo | 005 |
-| 007 | [Review with agy](007-review-agy.md) | #6 | todo | 005 |
+| 005 | [Review with Codex](005-review-codex.md) | #4 | in progress | 004 |
+| 006 | [Review with Claude Code](006-review-claude.md) | #5 | in progress | 005 |
+| 007 | [Review with agy](007-review-agy.md) | #6 | in progress | 005 |
 | 008 | [Background jobs](008-jobs.md) | #7 | todo | 005 |
 | 009 | [Transfer: find and read the session](009-transfer-read.md) | #8 | todo | 002 |
 | 010 | [Transfer: the brief](010-transfer-brief.md) | #9 | todo | 009 |

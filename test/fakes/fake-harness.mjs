@@ -34,7 +34,25 @@ const answers = {
   },
 };
 
-const handler = answers[name]?.[call];
+// A review: the command is recognized by what marks it, since the prompt varies.
+const reviews = {
+  claude: () =>
+    call.startsWith("-p The diff to review") &&
+    ok(`${JSON.stringify({ is_error: false, result: "Fine.\nBRIDGE-VERDICT: clean", session_id: "s-1" })}\n`),
+  codex: () =>
+    call.startsWith("exec -s read-only review --json") &&
+    ok(
+      `${JSON.stringify({ type: "thread.started", thread_id: "th-1" })}\n${JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "Fine." } })}\n`,
+    ),
+  agy: () =>
+    call.startsWith("--mode plan --output-format json") &&
+    ok(
+      `${JSON.stringify({ status: "SUCCESS", response: "Fine.\nBRIDGE-VERDICT: clean", conversation_id: "c-1" })}\n`,
+    ),
+};
+
+const handler =
+  answers[name]?.[call] ?? (reviews[name] === undefined || reviews[name]() === false ? undefined : () => {});
 if (handler === undefined) {
   answer(99, "", `fake ${name}: unexpected call: ${call}\n`);
 } else {

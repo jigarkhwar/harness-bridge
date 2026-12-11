@@ -6,7 +6,7 @@ review, or hand your session over to it.
 The command names the harness you call, as in openai's `codex` plugin: in Claude Code you type
 `/codex:review` or `/agy:review`, in Codex `$claude:review`, in agy `/codex:review`.
 
-**Status 0.1.1:** only `setup` works. Review, transfer and jobs are in the [backlog](backlog/README.md);
+**Status:** `setup` works; `review` was run live from a terminal, not yet from inside another harness. Transfer and jobs are in the [backlog](backlog/README.md);
 the design is in [docs/architecture.md](docs/architecture.md).
 
 ## Install
@@ -40,6 +40,7 @@ openai's until ours covers what you use (backlog 016).
 | Command | What it does |
 |---|---|
 | `<harness>:setup` | Checks that the harness's CLI is installed and signed in. Runs no model. When the CLI is missing, asks once whether to install it, and installs it on a yes with the vendor's installer for macOS, Linux or Windows (Claude Code, Codex, Antigravity). |
+| `<harness>:review` | Asks the harness to review the uncommitted changes, or `--base <ref>`, or `--commit <sha>`; `--focus` and `--model` are passed on. Starts one session there, so it costs a turn. |
 | `<harness>:setup --link` | Installs a `bridge` command into `~/.local/bin` (`--bin-dir` for another folder); `--unlink` removes it. |
 
 Every command runs the bridge: `bridge …` when `--link` has installed it, otherwise the plugin's
