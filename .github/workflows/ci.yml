@@ -46,7 +46,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node scripts/build.mjs --check
-      - run: node --test "test/*.test.mjs"
+      # bash expands the glob: Node 20 does not, and Windows' default shell would not.
+      - shell: bash
+        run: node --test test/*.test.mjs
 
   # Runs the vendors' real installers through `bridge setup --install`: no sign-in, no model.
   install:
