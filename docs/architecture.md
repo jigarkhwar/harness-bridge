@@ -17,7 +17,7 @@ The command's namespace names the harness being called, as in openai's `codex` p
 | agy | `/claude:review`, `/codex:transfer` | `/claude:setup`, also in `agy -p` |
 
 Every plugin has the same commands: `setup`, `review`, `transfer`, `jobs`. Only `setup` exists in
-0.1.0; the rest are in the [backlog](../backlog/README.md).
+0.1.1; the rest are in the [backlog](../backlog/README.md).
 
 In a harness, install the plugins of the *other* harnesses. Installing a harness's own plugin is
 allowed: `/claude:review` inside Claude Code reviews with a fresh Claude Code session.
@@ -74,7 +74,7 @@ bridge jobs      [list | show <id> | cancel <id>]                               
 
 ## The harness seam
 
-Each harness is one adapter in `core/src/harness/`. In 0.1.0 an adapter is declarative: binary,
+Each harness is one adapter in `core/src/harness/`. In 0.1.1 an adapter is declarative: binary,
 install and sign-in hints, the version and status commands and their parsers, and the install
 command, if the bridge can run one. `probe()` runs only the version and status commands, never a
 model turn. `setup --install` runs the install command, and only for a CLI that is missing, when

@@ -5,25 +5,25 @@
   },
   "metadata": {
     "description": "Call Claude Code, Codex and Antigravity from one another.",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "plugins": [
     {
       "name": "claude",
       "description": "Call Claude Code from another agent harness.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": "./plugins/claude"
     },
     {
       "name": "codex",
       "description": "Call Codex from another agent harness.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": "./plugins/codex"
     },
     {
       "name": "agy",
       "description": "Call Antigravity from another agent harness.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": "./plugins/agy"
     }
   ]
