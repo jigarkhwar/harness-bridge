@@ -11,25 +11,26 @@ the design is in [docs/architecture.md](docs/architecture.md).
 
 ## Install
 
-Install, in each harness, the plugins of the harnesses you want to call. From a clone
-(`git clone https://github.com/jigarkhwar/harness-bridge`), with `<repo>` its path:
+Install, in each harness, the plugins of the harnesses you want to call. From GitHub, pinned to a
+release:
 
 ```bash
 # Claude Code
-claude plugin marketplace add <repo>
+claude plugin marketplace add 'https://github.com/jigarkhwar/harness-bridge.git#v0.1.0'
 claude plugin install agy@harness-bridge
 
 # Codex
-codex plugin marketplace add <repo>
+codex plugin marketplace add jigarkhwar/harness-bridge --ref v0.1.0
 codex plugin add claude@harness-bridge
 codex plugin add agy@harness-bridge
 
-# agy: one folder per plugin
-agy plugin install <repo>/plugins/claude
-agy plugin install <repo>/plugins/codex
+# agy: one URL per plugin
+agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.0/plugins/claude
+agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.0/plugins/codex
 ```
 
-Installing straight from GitHub is not checked yet (issue #16).
+Without the ref (`jigarkhwar/harness-bridge`, `…/tree/main/…`) you get `main`. A clone works too:
+give its path in place of the GitHub source, and `<clone>/plugins/<name>` to agy.
 
 In Claude Code, `codex@harness-bridge` is meant to replace openai's `codex@openai-codex`; keep
 openai's until ours covers what you use (backlog 016).

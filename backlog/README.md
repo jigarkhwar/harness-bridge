@@ -23,7 +23,7 @@ holds, checked live where the task says so. The design they build is in
 | 014 | [Adversarial review](014-adversarial-review.md) | #13 | todo | 005 |
 | 015 | [Stop-time review gate](015-stop-gate.md) | #14 | todo | 005, 008 |
 | 016 | [Replace openai's codex plugin in Claude Code](016-replace-openai-codex.md) | #15 | todo | 005, 008, 011, 012, 013, 014, 015 |
-| 017 | [Publish: GitHub, CI, release](017-publish.md) | #16 | in progress | maintainer's review |
+| 017 | [Publish: GitHub, CI, release](017-publish.md) | #16 | done | maintainer's review |
 | 018 | [agy's shell after a plugin skill](018-agy-shell-after-skill.md) | #17 | done | 002 |
 | 019 | [Live check: what 002 left open](019-live-check-rest.md) | #18 | done | 002 |
 | 020 | [Setup installs a missing CLI](020-setup-install.md) | #20 | done | 001 |
