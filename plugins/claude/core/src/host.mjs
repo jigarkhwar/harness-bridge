@@ -16,7 +16,9 @@ import { MARKERS } from "./markers.mjs";
 export function detectHost(env, ancestry = []) {
   if (Object.hasOwn(HARNESSES, env.BRIDGE_HOST ?? "")) return env.BRIDGE_HOST;
   for (const executable of ancestry) {
-    const name = path.basename(executable).toLowerCase();
+    // Case matters: the Claude desktop app runs as …/Claude.app/Contents/MacOS/Claude,
+    // which is not Claude Code; Claude Code inside it runs as …/claude.app/…/claude.
+    const name = path.basename(executable);
     if (Object.hasOwn(HARNESSES, name)) return name;
   }
   const marked = Object.entries(MARKERS)

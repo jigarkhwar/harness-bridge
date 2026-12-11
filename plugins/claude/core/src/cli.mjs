@@ -100,7 +100,7 @@ async function runSetup(rest, io) {
   const report = await setup({
     targets: options.target === undefined ? HARNESS_NAMES : [options.target],
     host: detectHost(io.env, (io.processAncestry ?? processAncestry)()),
-    sandbox: codexSandbox(io.env),
+    codexSandbox: codexSandbox(io.env),
     nodeVersion: io.nodeVersion ?? process.versions.node,
     env: io.env,
     run: io.run ?? runProcess,

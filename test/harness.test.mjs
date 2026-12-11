@@ -127,6 +127,10 @@ test("detectHost: the nearest harness process wins over inherited variables", ()
   assert.equal(detectHost(env, ["/bin/zsh", "/x/claude.app/Contents/MacOS/claude"]), "claude");
 });
 
+test("detectHost: the Claude desktop app is not Claude Code", () => {
+  assert.equal(detectHost({}, ["/bin/zsh", "/Applications/Claude.app/Contents/MacOS/Claude"]), null);
+});
+
 test("detectHost: without a harness process, one harness's variables decide", () => {
   assert.equal(detectHost({ CLAUDECODE: "1" }), "claude");
   assert.equal(detectHost({ CODEX_THREAD_ID: "t" }, ["/bin/zsh"]), "codex");

@@ -10,11 +10,11 @@ files on disk, not on a live run.
 
 The command's namespace names the harness being called, as in openai's `codex` plugin:
 
-| You are in | You type |
-|---|---|
-| Claude Code | `/codex:review`, `/agy:review`, `/agy:transfer` |
-| Codex | `claude:review`, `agy:review`, `claude:transfer` |
-| agy | `claude:review`, `codex:transfer` |
+| You are in | You type | Seen live (2026-12-11) |
+|---|---|---|
+| Claude Code | `/codex:review`, `/agy:review`, `/agy:transfer` | `/agy:setup` |
+| Codex | `$claude:review`, `$agy:review`, `$claude:transfer` | `$claude:setup`, also in `codex exec` |
+| agy | `/claude:review`, `/codex:transfer` | `/claude:setup`, also in `agy -p` |
 
 Every plugin has the same commands: `setup`, `review`, `transfer`, `jobs`. Only `setup` exists in
 0.1.0; the rest are in the [backlog](../backlog/README.md).
@@ -176,10 +176,10 @@ and agy for the check and removed after it; Claude Code loaded them with `--plug
 |---|---|
 | How a plugin skill is called | Claude Code `/agy:setup`; Codex `$claude:setup` (also in `codex exec`); agy `/claude:setup` (also in `agy -p`) |
 | Does the model find the script | Codex and agy: yes. Claude Code: the right folder was named to it, but it resolved `../..` one level too high both times; it only worked because the repository has `core/` at its root |
-| Arguments | agy passed `--json` written after `/claude:setup` on to the command. In Codex the skill was called without arguments |
+| Arguments | agy passed `--json` written after `/claude:setup` on to the command. In Codex the skill was called without arguments: open, backlog 019 |
 | Output shown as is | Codex and agy: yes. Claude Code (haiku) paraphrased it, once wrongly ("signed in as version 1.5.28") |
-| Our `codex` beside openai's in Claude Code | With `--plugin-dir`, ours answered `/codex:setup`. Both installed from marketplaces at once: not tried |
-| Codex's `workspace-write` sandbox | The commands run, but `claude auth status` reports signed out and `agy usage` cannot reach its server, though both are signed in. Codex sets `CODEX_SANDBOX=seatbelt` and `CODEX_SANDBOX_NETWORK_DISABLED=1`. The maintainer's own Codex runs `danger-full-access` |
+| Our `codex` beside openai's in Claude Code | With `--plugin-dir`, ours answered `/codex:setup`. Both installed from marketplaces at once: open, backlog 019 |
+| Codex's `workspace-write` sandbox | The commands run, but `claude auth status` reports signed out and `agy usage` cannot reach its server, though both are signed in. Codex sets `CODEX_SANDBOX=seatbelt` and `CODEX_SANDBOX_NETWORK_DISABLED=1`. The maintainer's own Codex runs `danger-full-access`. Which escalation Codex asks for: open, backlog 019 |
 | `claude -p` inside Claude Code | Starts and works with `CLAUDECODE=1` set. It waits 3 s for stdin unless stdin is closed |
 | `claude -p --model haiku` | Ran `claude-haiku-4-5`: the alias is not the newest Haiku unless pinned |
 | Variables that mark a harness | Claude Code: `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`. Codex: `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_VERSION`. agy: `ANTIGRAVITY_CONVERSATION_ID`, `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_PROJECT_ID`. A child inherits all of them: Codex run from Claude Code still has `CLAUDECODE=1` |
@@ -187,11 +187,13 @@ and agy for the check and removed after it; Claude Code loaded them with `--plug
 | agy's shell | `type claude` says "not found" though `~/.local/bin` is on PATH, and `codex login status` says signed out. Cause (backlog 018): agy's terminal sandbox, plugin skill or not. `ls ~/.local/share/claude/versions` and reading `~/.codex/config.toml` give "Operation not permitted"; `agy usage` fails the same way. The earlier run where `claude --version` worked is not explained |
 
 What changed because of it:
-- `detectHost` takes the nearest ancestor process named `claude`, `codex` or `agy`, since the
+- `detectHost` takes the nearest ancestor process named exactly `claude`, `codex` or `agy` (case
+  matters: the Claude desktop app's process is `Claude`), since the
   variables are inherited; the variables decide only when one harness has left them. Claude Code's
   process is `…/claude.app/Contents/MacOS/claude` (seen); the process names of Codex and agy are
   not yet seen.
-- `setup` reports Codex's sandbox and does not tell a sandboxed user to sign in.
+- `setup` reports Codex's sandbox (`codexSandbox` in its JSON), shows a failed sign-in check there
+  as unknown, not signed out, and does not tell a sandboxed user to sign in.
 - The child environment (backlog 004) must drop all three harnesses' variables, close stdin and pin
   models by full id, not by alias.
 

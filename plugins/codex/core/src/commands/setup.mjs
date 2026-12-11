@@ -9,7 +9,7 @@ export const MIN_NODE_MAJOR = 20;
 export async function setup({
   targets,
   host,
-  sandbox = null,
+  codexSandbox = null,
   nodeVersion,
   env,
   run,
@@ -20,8 +20,12 @@ export async function setup({
   const harnesses = await Promise.all(
     targets.map(async (name) => {
       const harness = HARNESSES[name];
-      const status = await probe(harness, { env, run, findExecutable, findBlockedExecutable });
-      return { ...status, title: harness.title, nextSteps: nextSteps(harness, status, host, sandbox) };
+      const probed = await probe(harness, { env, run, findExecutable, findBlockedExecutable });
+      // Seen live: in Codex's workspace-write sandbox `claude auth status` says signed
+      // out and `agy usage` cannot reach its server, though both are signed in.
+      const status =
+        codexSandbox !== null && probed.loggedIn === false ? { ...probed, loggedIn: null } : probed;
+      return { ...status, title: harness.title, nextSteps: nextSteps(harness, status, host, codexSandbox) };
     }),
   );
   for (const harness of harnesses) {
@@ -29,24 +33,22 @@ export async function setup({
   }
   return {
     host,
-    sandbox,
+    codexSandbox,
     node: { version: nodeVersion, supported: nodeSupported },
     harnesses,
     ready: harnesses.every((harness) => harness.ready),
   };
 }
 
-function nextSteps(harness, status, host, sandbox) {
+function nextSteps(harness, status, host, codexSandbox) {
   const steps = [];
   if (status.blocked !== null && status.blocked !== undefined) {
     steps.push(`${status.blocked}: ${blockedBy(host)}`);
   } else if (!status.installed) {
     steps.push(harness.installHint);
-  } else if (sandbox !== null && status.loggedIn !== true) {
-    // Seen live: in Codex's workspace-write sandbox `claude auth status` says signed
-    // out and `agy usage` cannot reach its server, though both are signed in.
+  } else if (codexSandbox !== null && status.loggedIn !== true) {
     steps.push(
-      `Codex ran this check in its sandbox (${sandbox.kind}${sandbox.networkDisabled ? ", network off" : ""}), which can hide a sign-in: allow it to run outside the sandbox and check again.`,
+      `Codex ran this check in its sandbox (${codexSandbox.kind}${codexSandbox.networkDisabled ? ", network off" : ""}), which can hide a sign-in: allow it to run outside the sandbox and check again.`,
     );
   } else if (status.loggedIn === false) {
     steps.push(harness.loginHint);

@@ -23,4 +23,6 @@ Done when each has an answer:
 Each check costs at most a few cheap model turns; say how many before running them.
 
 Answers: [docs/architecture.md, Live check of 2026-12-11](../docs/architecture.md#live-check-of-2026-12-11).
-Eleven turns on the cheapest models; Claude Code's cost about $0.06.
+Eleven turns on the cheapest models; Claude Code's cost about $0.06. Three questions stayed open
+and moved to [019](019-live-check-rest.md): arguments in Codex, both `codex` plugins installed from
+marketplaces, and Codex's escalation.
