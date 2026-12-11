@@ -39,23 +39,23 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
  * { env, stdout, stderr, run?, findExecutable?, findBlockedExecutable?, processAncestry?,
  *   nodeVersion? }.
- * Returns the exit code.
+ * `commands` is the command table; tests pass their own. Returns the exit code.
  */
-export async function main(argv, io) {
+export async function main(argv, io, commands = COMMANDS) {
   const [command, ...rest] = argv;
   if (command === undefined || command === "help" || command === "--help" || command === "-h") {
     io.stdout.write(USAGE);
     return command === undefined ? EXIT_USAGE : EXIT_OK;
   }
-  if (!Object.hasOwn(COMMANDS, command)) {
+  if (!Object.hasOwn(commands, command)) {
     return usageError(io, `unknown command: ${command}`);
   }
-  const refusal = COMMANDS[command].startsSession ? nestedRefusal(io.env) : null;
+  const refusal = commands[command].startsSession ? nestedRefusal(io.env) : null;
   if (refusal !== null) {
     io.stderr.write(`bridge: ${refusal}\n`);
     return EXIT_REFUSED;
   }
-  return COMMANDS[command].run(rest, io);
+  return commands[command].run(rest, io);
 }
 
 async function runSetup(rest, io) {
