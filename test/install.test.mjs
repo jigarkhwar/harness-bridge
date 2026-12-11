@@ -8,6 +8,8 @@ const CLAUDE_SH = "curl -fsSL https://claude.ai/install.sh | bash";
 const CLAUDE_PS = "irm https://claude.ai/install.ps1 | iex";
 const CODEX_SH = "curl -fsSL https://chatgpt.com/codex/install.sh | sh";
 const CODEX_PS = "irm https://chatgpt.com/codex/install.ps1 | iex";
+const AGY_SH = "curl -fsSL https://antigravity.google/cli/install.sh | bash";
+const AGY_PS = "irm https://antigravity.google/cli/install.ps1 | iex";
 const SHELLS = new Set(["/bin/sh", "/bin/powershell"]);
 
 /**
@@ -96,6 +98,19 @@ const offered = {
   "Codex on macOS": { platform: "darwin", onPath: ["sh", "curl"], target: "codex", command: CODEX_SH },
   "Codex on Linux": { platform: "linux", onPath: ["sh", "curl"], target: "codex", command: CODEX_SH },
   "Codex on Windows": { platform: "win32", onPath: ["powershell"], target: "codex", command: CODEX_PS },
+  "Antigravity on macOS": {
+    platform: "darwin",
+    onPath: ["sh", "curl", "bash"],
+    target: "agy",
+    command: AGY_SH,
+  },
+  "Antigravity on Linux": {
+    platform: "linux",
+    onPath: ["sh", "curl", "bash"],
+    target: "agy",
+    command: AGY_SH,
+  },
+  "Antigravity on Windows": { platform: "win32", onPath: ["powershell"], target: "agy", command: AGY_PS },
 };
 
 for (const [name, { platform, onPath, target, command }] of Object.entries(offered)) {
@@ -216,7 +231,6 @@ test("a failed install is reported with its output and not offered again", async
 const nothingOffered = {
   "the CLI is installed": { onPath: ["sh", "curl", "bash", "claude"], target: "claude" },
   "a sandbox hides the CLI": { onPath: ["sh", "curl", "bash"], hidden: ["claude"], target: "claude" },
-  "agy has no install command": { onPath: ["sh", "curl", "bash", "powershell"], target: "agy" },
   "a tool the command needs is missing": { onPath: ["sh", "curl"], target: "claude" },
   "no sh": { onPath: ["curl", "bash"], target: "codex" },
   "Windows without PowerShell": { platform: "win32", onPath: ["sh", "curl", "bash"], target: "claude" },
@@ -276,4 +290,15 @@ test("an OS without an installer gets a hint, not a command", async () => {
     claude.nextSteps[0],
     "Install Claude Code by its own documentation: the bridge has no installer for freebsd",
   );
+});
+
+test("agy that says to sign in is signed out, not unknown", async () => {
+  const { streams } = machine({ onPath: ["agy"] });
+  const run = streams.run;
+  streams.run = async (command, args, options) =>
+    args[0] === "usage"
+      ? { code: 1, stdout: "", stderr: "Error: Please sign in to view account usage.\n" }
+      : run(command, args, options);
+  const agy = await report(streams, ["--target", "agy"]);
+  assert.equal(agy.loggedIn, false);
 });

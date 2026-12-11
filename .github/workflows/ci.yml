@@ -57,7 +57,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        target: [claude, codex]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -75,4 +74,10 @@ jobs:
         run: |
           "$env:USERPROFILE\.local\bin" >> $env:GITHUB_PATH
           "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin" >> $env:GITHUB_PATH
-      - run: node scripts/check-install.mjs ${{ matrix.target }}
+          "$env:LOCALAPPDATA\agy\bin" >> $env:GITHUB_PATH
+      # One step per harness: a failed one does not stop the others.
+      - run: node scripts/check-install.mjs claude
+      - if: ${{ !cancelled() }}
+        run: node scripts/check-install.mjs codex
+      - if: ${{ !cancelled() }}
+        run: node scripts/check-install.mjs agy

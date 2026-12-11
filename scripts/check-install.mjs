@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Live check of `bridge setup --install` on a machine without the target CLI, as CI
 // runs it on each OS: setup must offer the install, run it, and find the CLI after.
-//   node scripts/check-install.mjs <claude|codex>
+//   node scripts/check-install.mjs <claude|codex|agy>
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
@@ -28,7 +28,7 @@ function fail(message) {
   process.exit(1);
 }
 
-if (!["claude", "codex"].includes(target)) fail("usage: check-install.mjs <claude|codex>");
+if (!["claude", "codex", "agy"].includes(target)) fail("usage: check-install.mjs <claude|codex|agy>");
 
 const before = JSON.parse(setup("--json")).harnesses[0];
 if (before.installed !== false) fail(`${target} is already installed here: ${before.path}`);

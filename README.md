@@ -39,7 +39,7 @@ openai's until ours covers what you use (backlog 016).
 
 | Command | What it does |
 |---|---|
-| `<harness>:setup` | Checks that the harness's CLI is installed and signed in. Runs no model. When the CLI is missing, asks once whether to install it, and installs it on a yes with the vendor's installer for macOS, Linux or Windows (Claude Code, Codex). |
+| `<harness>:setup` | Checks that the harness's CLI is installed and signed in. Runs no model. When the CLI is missing, asks once whether to install it, and installs it on a yes with the vendor's installer for macOS, Linux or Windows (Claude Code, Codex, Antigravity). |
 | `<harness>:setup --link` | Installs a `bridge` command into `~/.local/bin` (`--bin-dir` for another folder); `--unlink` removes it. |
 
 Every command runs the bridge: `bridge …` when `--link` has installed it, otherwise the plugin's
