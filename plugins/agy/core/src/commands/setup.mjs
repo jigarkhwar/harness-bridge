@@ -4,23 +4,15 @@ export const MIN_NODE_MAJOR = 20;
 
 /**
  * Reports whether each target harness can be called: its CLI is on PATH and signed in.
- * Changes nothing and starts no model turn.
+ * Changes nothing and starts no model turn. `system` is how a harness is found and
+ * asked, as `probe` takes it: { env, run, findExecutable, findBlockedExecutable? }.
  */
-export async function setup({
-  targets,
-  host,
-  codexSandbox = null,
-  nodeVersion,
-  env,
-  run,
-  findExecutable,
-  findBlockedExecutable,
-}) {
+export async function setup({ targets, host, codexSandbox = null, nodeVersion, system }) {
   const nodeSupported = Number.parseInt(nodeVersion, 10) >= MIN_NODE_MAJOR;
   const harnesses = await Promise.all(
     targets.map(async (name) => {
       const harness = HARNESSES[name];
-      const probed = await probe(harness, { env, run, findExecutable, findBlockedExecutable });
+      const probed = await probe(harness, system);
       // Seen live: in Codex's workspace-write sandbox `claude auth status` says signed
       // out and `agy usage` cannot reach its server, though both are signed in.
       const status =
@@ -29,7 +21,7 @@ export async function setup({
     }),
   );
   for (const harness of harnesses) {
-    harness.ready = nodeSupported && harness.installed && harness.loggedIn === true;
+    harness.ready = nodeSupported && harness.installed === true && harness.loggedIn === true;
   }
   return {
     host,
@@ -66,7 +58,7 @@ function nextSteps(harness, status, host, codexSandbox) {
 // What hid a file from this check, and what to do about it.
 function blockedBy(host) {
   if (host === "agy") {
-    return "agy's terminal sandbox hides files outside the workspace. Run this check in your own terminal, or let agy run it outside the sandbox.";
+    return "agy's terminal sandbox (setting enableTerminalSandbox) hides files outside the workspace, such as ~/.local/share and ~/.codex. Run this check in your own terminal, or let agy run it outside the sandbox.";
   }
   return "a sandbox around this shell hides it. Run this check in your own terminal.";
 }

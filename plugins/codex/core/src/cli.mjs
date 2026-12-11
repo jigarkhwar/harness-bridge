@@ -105,10 +105,12 @@ async function runSetup(rest, io) {
     host: detectHost(io.env, (io.processAncestry ?? processAncestry)()),
     codexSandbox: codexSandbox(io.env),
     nodeVersion: io.nodeVersion ?? process.versions.node,
-    env: io.env,
-    run: io.run ?? runProcess,
-    findExecutable: io.findExecutable ?? findOnPath,
-    findBlockedExecutable: io.findBlockedExecutable ?? findBlockedExecutable,
+    system: {
+      env: io.env,
+      run: io.run ?? runProcess,
+      findExecutable: io.findExecutable ?? findOnPath,
+      findBlockedExecutable: io.findBlockedExecutable ?? findBlockedExecutable,
+    },
   });
   io.stdout.write(options.json ? `${JSON.stringify(report, null, 2)}\n` : renderSetup(report));
   return EXIT_OK;
