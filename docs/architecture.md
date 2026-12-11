@@ -226,4 +226,9 @@ On Windows `bridge setup` finds a CLI by the extensions in `PATHEXT` (`claude.ex
 `codex.cmd`), with no execute bit, and starts a `.cmd` or `.bat` through `cmd.exe`, as Node
 requires. `--link` and `--unlink` are refused there, since the command they write is a sh script:
 skills run the plugin's own copy. Host detection reads `ps`, which Windows lacks, so the host is
-unknown there. None of this has run on Windows yet: only tests that stand in for it on macOS.
+unknown there. Installers run without `PSModulePath`: Windows PowerShell started from PowerShell 7
+inherits it and cannot load its own modules.
+
+CI (`.github/workflows/ci.yml`) runs the tests on Linux, macOS and Windows and installs Claude Code
+and Codex on each through `bridge setup --install`. On Windows the tests stand in fake CLIs as
+`.cmd` files and skip what is POSIX only (`--link`, execute bits, folder permissions).
