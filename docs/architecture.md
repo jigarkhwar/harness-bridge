@@ -16,8 +16,8 @@ The command's namespace names the harness being called, as in openai's `codex` p
 | Codex | `$claude:review`, `$agy:review`, `$claude:transfer` | `$claude:setup`, also in `codex exec` |
 | agy | `/claude:review`, `/codex:transfer` | `/claude:setup`, also in `agy -p` |
 
-Every plugin has the same commands: `setup`, `review`, `transfer`, `jobs`. Only `setup` exists in
-0.1.1; the rest are in the [backlog](../backlog/README.md).
+Every plugin has the same commands: `setup`, `review`, `transfer`, `jobs`. `setup` and `review`
+exist; the rest are in the [backlog](../backlog/README.md).
 
 In a harness, install the plugins of the *other* harnesses. Installing a harness's own plugin is
 allowed: `/claude:review` inside Claude Code reviews with a fresh Claude Code session.
@@ -59,13 +59,13 @@ asks the user, and on a yes runs the same command again with `--install`. All be
 ```text
 bridge setup     [--target claude|codex|agy [--install]] [--json]
 bridge setup     --link | --unlink [--bin-dir <dir>] [--json]
-bridge review    --target <h> [--base <ref> | --commit <sha>] [--focus "<text>"] [--model <id>] [--bg]   # planned
+bridge review    --target <h> [--base <ref> | --commit <sha>] [--focus "<text>"] [--model <id>]
 bridge transfer  --target <h> [--session <id>] [--native] [--launch]                                    # planned
 bridge jobs      [list | show <id> | cancel <id>]                                                       # planned
 ```
 
 - Exit codes: 0 done, 1 failed (a refused `--link`, or an install that left no CLI), 64 usage
-  error. `review` will add one for "found problems".
+  error, and 2 when `review` found something. A review that does not say whether it did exits 2 too.
 - The output of the called harness is passed on verbatim, followed by the command that resumes its
   session.
 - The model is never chosen by the bridge: without `--model` the called harness uses its default.
@@ -90,11 +90,23 @@ Each install command is the vendor's own installer for the platform: macOS and L
 | version | `claude --version` | `codex --version` | `agy --version` |
 | signed in | `claude auth status --json` → `loggedIn` | `codex login status`, exit 0 | `agy usage --json` → `status: SUCCESS` |
 
+`review`, on the uncommitted changes, `--base` or `--commit`; an empty diff starts no session
+(**not yet run live**):
+
+| | Claude Code | Codex | agy |
+|---|---|---|---|
+| command | `claude -p "/code-review …"`, plan mode, `git` reads allowed | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill |
+| findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text | the verdict line |
+
+Claude Code's reviewer is its own `/code-review` skill: Anthropic's `code-review` plugin reviews
+only GitHub pull requests. Codex's native targets take no instructions, so with `--focus` the
+target is described in words instead. On Windows an npm-installed CLI is a `.cmd` file; a `--focus`
+text with a quote, `%` or `!` is refused there.
+
 Planned operations, each a method of every adapter (unverified rows are marked):
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| review | `claude -p`, plan mode, Anthropic code-review plugin | native `codex exec review --uncommitted / --base / --commit`, read-only sandbox | `agy -p --mode plan` with its code-review skill |
 | current session | `CLAUDE_CODE_SESSION_ID` (seen in the desktop app), else the newest transcript for the cwd | `CODEX_THREAD_ID` in the command's environment (seen live) | `ANTIGRAVITY_CONVERSATION_ID` in the command's environment (seen live) |
 | read transcript | `~/.claude/projects/<cwd>/<id>.jsonl` | `codex app-server` thread API, not rollout files | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` |
 | start session | `claude -p --output-format json` → `session_id` (seen live) | `codex exec --json` → `thread.started.thread_id` (seen live) | `agy -p --output-format json` → `conversation_id` (seen live) |

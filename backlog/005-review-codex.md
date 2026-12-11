@@ -1,6 +1,6 @@
 # 005 Review with Codex
 
-Status: todo · Depends on: 004
+Status: in progress · Depends on: 004
 
 `/codex:review` in Claude Code and `codex:review` in agy. Adds the `review` command, its skill
 template and the first adapter method beyond `probe`.
@@ -14,3 +14,5 @@ Done when:
   fixes nothing.
 - An empty diff is reported without calling Codex.
 - Tests with the fake CLI; one live run from Claude Code and one from agy.
+
+Written and tested with fakes (2026-12-11); the live runs are not done. Codex's native targets take no instructions, so with `--focus` the target is put in words.

@@ -1,0 +1,33 @@
+/** What the bridge says to a reviewer that has no native review command. */
+
+const VERDICT = /^[ \t*_`]*BRIDGE-VERDICT:[ \t]*(findings|clean)[ \t*_`.]*$/im;
+
+/** The changes under review, in words. */
+export function describeChanges({ base, commit }) {
+  if (base !== undefined) return `the changes on this branch since ${base} (git diff ${base}...HEAD)`;
+  if (commit !== undefined) return `the changes of commit ${commit} (git show ${commit})`;
+  return "the uncommitted changes: staged, unstaged and untracked files";
+}
+
+export function reviewInstructions({ base, commit, focus }) {
+  const lines = [
+    `Review ${describeChanges({ base, commit })}.`,
+    "Only read: change no file and run no command that changes anything.",
+  ];
+  if (focus !== undefined) lines.push(`Focus on: ${focus}`);
+  lines.push(
+    "End your reply with exactly one line: `BRIDGE-VERDICT: findings` if you report anything to fix, otherwise `BRIDGE-VERDICT: clean`.",
+  );
+  // One line: a line break cannot go through the .cmd shim of a CLI installed by npm.
+  return lines.join(" ");
+}
+
+/** The review without its verdict line, and what that line said (null without one). */
+export function splitVerdict(text) {
+  const match = text.match(VERDICT);
+  if (match === null) return { text: text.trim(), findings: null };
+  return {
+    text: text.replace(VERDICT, "").trim(),
+    findings: match[1].toLowerCase() === "findings",
+  };
+}

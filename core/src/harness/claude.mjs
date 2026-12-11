@@ -1,4 +1,5 @@
 import { parseJson } from "../json.mjs";
+import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
 /** Claude Code (`claude`). */
 export const claude = {
@@ -19,5 +20,31 @@ export const claude = {
   parseAuth({ stdout }) {
     const status = parseJson(stdout);
     return typeof status?.loggedIn === "boolean" ? status.loggedIn : null;
+  },
+  // Claude Code's own code-review skill, which takes a ref range. Anthropic's
+  // code-review plugin reviews only GitHub pull requests, so it cannot be used here.
+  review: {
+    args({ base, commit, focus, model }) {
+      const range =
+        base !== undefined ? `${base}...HEAD` : commit !== undefined ? `${commit}^..${commit}` : "";
+      const command = range === "" ? "/code-review" : `/code-review ${range}`;
+      const args = [
+        "-p",
+        `${command} ${reviewInstructions({ base, commit, focus })}`,
+        "--output-format",
+        "json",
+        "--permission-mode",
+        "plan",
+        "--allowedTools",
+        "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)",
+      ];
+      return model === undefined ? args : [...args, "--model", model];
+    },
+    parse(stdout) {
+      const answer = parseJson(stdout);
+      if (answer?.is_error !== false || typeof answer.result !== "string") return null;
+      return { ...splitVerdict(answer.result), sessionId: answer.session_id };
+    },
+    resume: (id) => `claude --resume ${id}`,
   },
 };

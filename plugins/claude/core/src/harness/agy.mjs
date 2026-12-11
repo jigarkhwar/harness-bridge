@@ -1,4 +1,5 @@
 import { parseJson } from "../json.mjs";
+import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
 /** Google Antigravity CLI (`agy`). */
 export const agy = {
@@ -27,5 +28,20 @@ export const agy = {
     const usage = parseJson(stdout);
     if (typeof usage?.status !== "string") return null;
     return usage.status === "SUCCESS";
+  },
+  // agy has no review command: its installed code-review skill is asked for by name.
+  review: {
+    args({ base, commit, focus, model }) {
+      const args = ["--mode", "plan", "--output-format", "json"];
+      if (model !== undefined) args.push("--model", model);
+      const prompt = `Use your code-review skill if you have one. ${reviewInstructions({ base, commit, focus })}`;
+      return [...args, "-p", prompt];
+    },
+    parse(stdout) {
+      const answer = parseJson(stdout);
+      if (answer?.status !== "SUCCESS" || typeof answer.response !== "string") return null;
+      return { ...splitVerdict(answer.response), sessionId: answer.conversation_id };
+    },
+    resume: (id) => `agy --conversation ${id}`,
   },
 };

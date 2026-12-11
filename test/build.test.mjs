@@ -41,6 +41,14 @@ test("skills name their plugin's harness and keep no placeholder", () => {
   }
 });
 
+test("each plugin has a review skill that runs review on its harness", () => {
+  for (const name of NAMES) {
+    const skill = files.get(`plugins/${name}/skills/review/SKILL.md`);
+    assert.ok(skill.includes(`bridge review --target ${name}`));
+    assert.doesNotMatch(skill, /\{\{/);
+  }
+});
+
 test("the marketplace lists the three plugins", () => {
   const marketplace = JSON.parse(files.get(".claude-plugin/marketplace.json"));
   assert.deepEqual(

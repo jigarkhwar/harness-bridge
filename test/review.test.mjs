@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+
+import { EXIT_FINDINGS, EXIT_OK, EXIT_REFUSED, EXIT_USAGE, main } from "../core/src/cli.mjs";
+import { quoteForCmd } from "../core/src/proc.mjs";
+import { capture, fakePath, REPO_ROOT, tempDir } from "./support.mjs";
+
+const CLEAN = "The change looks correct.";
+const FOUND = "One problem.\n\nReview comment:\n\n- [P1] Off by one — /r/a.js:1-2\n  It skips the last item.";
+
+function codexEvents(text, thread = "th-1") {
+  return [
+    { type: "thread.started", thread_id: thread },
+    { type: "item.completed", item: { type: "agent_message", text } },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join("\n");
+}
+
+/** A machine where git says `diff` and every harness answers `answer`. */
+function machine({
+  answer = { code: 0, stdout: codexEvents(CLEAN), stderr: "" },
+  diff = true,
+  env = {},
+} = {}) {
+  const calls = [];
+  const streams = {
+    env,
+    platform: "darwin",
+    stdout: capture(),
+    stderr: capture(),
+    findExecutable: (name) => `/bin/${name}`,
+    run: async (command, args, options) => {
+      if (command !== "/bin/git") {
+        calls.push({ command, args, options });
+        return answer;
+      }
+      if (args[0] === "status") return { code: 0, stdout: diff ? " M a.js\n" : "", stderr: "" };
+      if (args[0] === "diff") return { code: diff ? 1 : 0, stdout: "", stderr: "" };
+      return { code: 0, stdout: diff ? "a.js\n" : "", stderr: "" };
+    },
+  };
+  return { streams, calls };
+}
+
+const review = (streams, ...argv) => main(["review", ...argv], streams);
+
+test("codex: reviews uncommitted changes read-only and prints the review and how to resume", async () => {
+  const { streams, calls } = machine();
+  assert.equal(await review(streams, "--target", "codex"), EXIT_OK);
+  assert.deepEqual(calls[0].args, ["exec", "-s", "read-only", "review", "--json", "--uncommitted"]);
+  assert.equal(calls[0].options.env.BRIDGE_DEPTH, "1");
+  assert.equal(streams.stdout.text, `${CLEAN}\n\nResume: codex resume th-1\n`);
+});
+
+test("codex: findings give their own exit code", async () => {
+  const { streams } = machine({ answer: { code: 0, stdout: codexEvents(FOUND), stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex"), EXIT_FINDINGS);
+  assert.match(streams.stdout.text, /Off by one/);
+});
+
+for (const [argv, flags] of [
+  [
+    ["--base", "main"],
+    ["--base", "main"],
+  ],
+  [
+    ["--commit", "abc123", "--model", "m-1"],
+    ["-m", "m-1", "--commit", "abc123"],
+  ],
+]) {
+  test(`codex: ${argv.join(" ")} is passed on`, async () => {
+    const { streams, calls } = machine();
+    await review(streams, "--target", "codex", ...argv);
+    assert.deepEqual(calls[0].args, ["exec", "-s", "read-only", "review", "--json", ...flags]);
+  });
+}
+
+test("codex: --focus becomes instructions, since the native targets take none", async () => {
+  const { streams, calls } = machine();
+  await review(streams, "--target", "codex", "--base", "main", "--focus", "error paths");
+  const prompt = calls[0].args.at(-1);
+  assert.ok(!calls[0].args.includes("--base"));
+  assert.match(prompt, /git diff main\.\.\.HEAD/);
+  assert.match(prompt, /Focus on: error paths/);
+});
+
+test("claude: runs the code-review skill in plan mode and strips the verdict line", async () => {
+  const stdout = JSON.stringify({
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    result: "Bug in a.js:1.\nBRIDGE-VERDICT: findings",
+    session_id: "s-1",
+  });
+  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "claude", "--base", "main"), EXIT_FINDINGS);
+  const [flag, prompt, ...rest] = calls[0].args;
+  assert.equal(flag, "-p");
+  assert.match(prompt, /^\/code-review main\.\.\.HEAD /);
+  assert.match(prompt, /BRIDGE-VERDICT: clean/);
+  assert.deepEqual(rest.slice(0, 4), ["--output-format", "json", "--permission-mode", "plan"]);
+  assert.equal(streams.stdout.text, "Bug in a.js:1.\n\nResume: claude --resume s-1\n");
+});
+
+test("agy: runs its code-review skill in plan mode", async () => {
+  const stdout = JSON.stringify({
+    conversation_id: "c-1",
+    status: "SUCCESS",
+    response: "Nothing to fix.\nBRIDGE-VERDICT: clean",
+  });
+  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "agy", "--model", "m-2"), EXIT_OK);
+  const { args } = calls[0];
+  assert.deepEqual(args.slice(0, 6), ["--mode", "plan", "--output-format", "json", "--model", "m-2"]);
+  assert.equal(args[6], "-p");
+  assert.match(args[7], /code-review skill/);
+  assert.match(args[7], /uncommitted/);
+  assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
+});
+
+test("a review without a verdict line is not reported as clean", async () => {
+  const stdout = JSON.stringify({ result: "Some text.", session_id: "s-2", is_error: false });
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "claude"), EXIT_FINDINGS);
+  assert.match(streams.stderr.text, /no verdict/);
+});
+
+for (const argv of [[], ["--base", "main"], ["--commit", "abc"]]) {
+  test(`an empty diff (${argv.join(" ") || "uncommitted"}) calls no harness`, async () => {
+    const { streams, calls } = machine({ diff: false });
+    assert.equal(await review(streams, "--target", "codex", ...argv), EXIT_OK);
+    assert.deepEqual(calls, []);
+    assert.match(streams.stdout.text, /Nothing to review/);
+  });
+}
+
+for (const [name, answer] of Object.entries({
+  "the CLI fails": { code: 1, stdout: "", stderr: "network down\n" },
+  "the answer is not what the CLI documents": { code: 0, stdout: "hello", stderr: "" },
+  "the harness reports an error": {
+    code: 0,
+    stdout: JSON.stringify({ type: "error", message: "quota" }),
+    stderr: "",
+  },
+  "it times out": { code: null, stdout: "", stderr: "", timedOut: true },
+})) {
+  test(`failed review when ${name}`, async () => {
+    const { streams } = machine({ answer });
+    assert.equal(await review(streams, "--target", "codex"), EXIT_REFUSED);
+    assert.match(streams.stderr.text, /^bridge: .*review failed/);
+    assert.equal(streams.stdout.text, "");
+  });
+}
+
+for (const argv of [
+  [],
+  ["--target", "gemini"],
+  ["--target", "codex", "--base", "a", "--commit", "b"],
+  ["--target", "codex", "--base=--output=/tmp/x"],
+]) {
+  test(`usage error: review ${argv.join(" ")}`, async () => {
+    const { streams, calls } = machine();
+    assert.equal(await review(streams, ...argv), EXIT_USAGE);
+    assert.deepEqual(calls, []);
+  });
+}
+
+test("a harness the bridge started cannot ask for a review", async () => {
+  const { streams, calls } = machine({ env: { BRIDGE_DEPTH: "1" } });
+  assert.equal(await review(streams, "--target", "codex"), EXIT_REFUSED);
+  assert.deepEqual(calls, []);
+});
+
+// The real bridge, real git and a fake CLI on PATH.
+for (const target of ["claude", "codex", "agy"]) {
+  test(`${target}: the bridge reviews a real repository through a fake CLI`, (t) => {
+    const repo = tempDir(t);
+    spawnSync("git", ["init", "-q", repo]);
+    fs.writeFileSync(path.join(repo, "a.txt"), "a\n");
+    const git = path.dirname(
+      spawnSync(process.platform === "win32" ? "where" : "which", ["git"], { encoding: "utf8" })
+        .stdout.split("\n")[0]
+        .trim(),
+    );
+    const PATH = [fakePath(t, [target]), git].join(path.delimiter);
+    const result = spawnSync(
+      process.execPath,
+      [path.join(REPO_ROOT, "core", "bin", "bridge.mjs"), "review", "--target", target],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, PATH, Path: PATH, BRIDGE_DEPTH: "" } },
+    );
+    assert.equal(result.status, EXIT_OK, result.stderr);
+    assert.match(result.stdout, /^Fine\.\n\nResume: /);
+  });
+}
+
+test("an argument for a .cmd file is quoted, and what quotes cannot carry is refused", () => {
+  assert.equal(quoteForCmd("a & b | c"), '"a & b | c"');
+  assert.equal(quoteForCmd("C:\\dir\\"), '"C:\\dir\\\\"');
+  for (const bad of ['say "x"', "%PATH%", "a!b", "a\nb"]) assert.throws(() => quoteForCmd(bad), /cmd\.exe/);
+});

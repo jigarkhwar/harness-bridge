@@ -1,3 +1,9 @@
+import { parseJson } from "../json.mjs";
+import { reviewInstructions } from "./review-prompt.mjs";
+
+// How Codex's review text heads its findings (codex-rs/protocol/src/review_format.rs).
+const FINDINGS_HEADER = /^(Review comment|Full review comments):$/m;
+
 /** OpenAI Codex CLI (`codex`). */
 export const codex = {
   name: "codex",
@@ -17,5 +23,29 @@ export const codex = {
   parseAuth({ code, stdout, stderr }) {
     if (code === null) return null;
     return code === 0 && /logged in/i.test(`${stdout}\n${stderr}`);
+  },
+  // Codex's native review. Its targets take no instructions
+  // (codex-rs/exec/src/cli.rs), so --focus turns the target into words.
+  review: {
+    args({ base, commit, focus, model }) {
+      const args = ["exec", "-s", "read-only", "review", "--json"];
+      if (model !== undefined) args.push("-m", model);
+      if (focus !== undefined) return [...args, reviewInstructions({ base, commit, focus })];
+      if (base !== undefined) return [...args, "--base", base];
+      if (commit !== undefined) return [...args, "--commit", commit];
+      return [...args, "--uncommitted"];
+    },
+    parse(stdout) {
+      let sessionId = null;
+      let text = null;
+      for (const line of stdout.split("\n")) {
+        const event = parseJson(line);
+        if (event?.type === "thread.started") sessionId = event.thread_id;
+        if (event?.type === "item.completed" && event.item?.type === "agent_message") text = event.item.text;
+      }
+      if (sessionId === null || text === null) return null;
+      return { text: text.trim(), sessionId, findings: FINDINGS_HEADER.test(text) };
+    },
+    resume: (id) => `codex resume ${id}`,
   },
 };
