@@ -3,11 +3,16 @@ import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+/** The paths `name` would have in each PATH entry, in order. */
+function* pathCandidates(name, env) {
+  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
+    if (dir !== "") yield path.join(dir, name);
+  }
+}
+
 /** Finds an executable on PATH without running a shell. Returns its path, or null. */
 export function findExecutable(name, env) {
-  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
-    if (dir === "") continue;
-    const candidate = path.join(dir, name);
+  for (const candidate of pathCandidates(name, env)) {
     if (isExecutableFile(candidate)) return candidate;
   }
   return null;
@@ -30,17 +35,26 @@ function isExecutableFile(candidate) {
  * ~/.local/share it links to (seen live on 2026-12-11): findExecutable skips it.
  */
 export function findBlockedExecutable(name, env) {
-  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
-    if (dir === "") continue;
-    const candidate = path.join(dir, name);
-    if (lstatSync(candidate, { throwIfNoEntry: false }) === undefined) continue;
-    try {
-      statSync(candidate);
-    } catch (error) {
-      if (error.code === "EPERM" || error.code === "EACCES") return candidate;
-    }
+  for (const candidate of pathCandidates(name, env)) {
+    if (isDeniedLink(candidate)) return candidate;
   }
   return null;
+}
+
+// The entry itself can be listed, but what it points to may not be opened. An entry
+// we cannot even list (a file on PATH, a folder the sandbox denies) is not a match.
+function isDeniedLink(candidate) {
+  try {
+    if (lstatSync(candidate, { throwIfNoEntry: false }) === undefined) return false;
+  } catch {
+    return false;
+  }
+  try {
+    statSync(candidate);
+    return false;
+  } catch (error) {
+    return error.code === "EPERM" || error.code === "EACCES";
+  }
 }
 
 /** The executables of this process's ancestors, parent first; empty when `ps` fails. */

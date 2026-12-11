@@ -90,13 +90,19 @@ test("inside agy's terminal sandbox a hidden CLI is reported as hidden, with wha
     findBlockedExecutable: (name) => `/home/me/.local/bin/${name}`,
     run: async () => assert.fail("nothing runs"),
   });
+  const json = { ...streams, stdout: capture() };
+  await main(["setup", "--target", "claude", "--json"], json);
+  const report = JSON.parse(json.stdout.text);
+  assert.equal(report.harnesses[0].ready, false);
+  assert.equal(report.ready, false);
   await main(["setup", "--target", "claude"], streams);
   assert.match(streams.stdout.text, /installed {2}unknown, \/home\/me\/\.local\/bin\/claude/);
   assert.match(streams.stdout.text, /signed in {2}unknown/);
   assert.match(
     streams.stdout.text,
-    /next: .*may not open it: agy's terminal sandbox hides files outside the workspace/,
+    /next: .*may not open it: agy's terminal sandbox \(setting enableTerminalSandbox\) hides files outside the workspace/,
   );
+  assert.match(streams.stdout.text, /enableTerminalSandbox/);
   assert.doesNotMatch(streams.stdout.text, /Install Claude Code/);
 });
 

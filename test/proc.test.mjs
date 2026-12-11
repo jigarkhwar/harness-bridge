@@ -91,6 +91,10 @@ test("findBlockedExecutable names a link on PATH whose target this process may n
     assert.equal(findBlockedExecutable("tool", env), path.join(bin, "tool"));
     assert.equal(findBlockedExecutable("dangling", env), null);
     assert.equal(findBlockedExecutable("absent", env), null);
+    // An entry that is a file, or a folder that may not be entered, is no match and no crash.
+    const file = path.join(root, "plain-file");
+    fs.writeFileSync(file, "");
+    assert.equal(findBlockedExecutable("tool", { PATH: `${file}${path.delimiter}${share}` }), null);
   } finally {
     fs.chmodSync(share, 0o755);
   }
