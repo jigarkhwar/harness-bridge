@@ -32,6 +32,13 @@ export function tempDir(t) {
  */
 export function fakePath(t, harnesses) {
   const dir = tempDir(t);
+  if (process.platform === "win32") {
+    // Windows runs a fake CLI as a .cmd file, as npm installs one; it names node in full.
+    for (const name of harnesses) {
+      fs.writeFileSync(path.join(dir, `${name}.cmd`), `@"${process.execPath}" "${FAKE}" ${name} %*\r\n`);
+    }
+    return dir;
+  }
   fs.symlinkSync(process.execPath, path.join(dir, "node"));
   for (const name of harnesses) {
     const bin = path.join(dir, name);
@@ -41,10 +48,22 @@ export function fakePath(t, harnesses) {
   return dir;
 }
 
+/** Why a test is skipped on Windows, or false elsewhere: pass it as the `skip` option. */
+export function posixOnly(reason) {
+  return process.platform === "win32" ? `POSIX only: ${reason}` : false;
+}
+
+// What Windows needs in any environment to start cmd.exe, which runs a .cmd file.
+const WINDOWS_SYSTEM = ["SystemRoot", "ComSpec", "PATHEXT"];
+
 /** Runs core/bin/bridge.mjs as a child process. */
 export function runBridge(args, env) {
+  const system =
+    process.platform === "win32"
+      ? Object.fromEntries(WINDOWS_SYSTEM.map((name) => [name, process.env[name]]))
+      : {};
   const result = spawnSync(process.execPath, [path.join(REPO_ROOT, "core", "bin", "bridge.mjs"), ...args], {
-    env,
+    env: { ...system, ...env },
     encoding: "utf8",
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };

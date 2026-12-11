@@ -5,7 +5,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { main } from "../core/src/cli.mjs";
 import { SHIM_MARKER, shimText } from "../core/src/commands/link.mjs";
-import { capture, fakePath, REPO_ROOT, runBridge, tempDir } from "./support.mjs";
+import { capture, fakePath, posixOnly, REPO_ROOT, runBridge, tempDir } from "./support.mjs";
+
+// --link writes a sh script, and Windows refuses it (tested in install.test.mjs).
+const SKIP = posixOnly("--link writes a sh script, refused on Windows");
 
 const ENTRY = path.join(REPO_ROOT, "core", "bin", "bridge.mjs");
 
@@ -16,7 +19,7 @@ function setupLink(t, args, extraEnv = {}) {
   return { binDir, env, run, first: args ? run(args) : null };
 }
 
-test("--link creates an executable bridge that runs this copy", (t) => {
+test("--link creates an executable bridge that runs this copy", { skip: SKIP }, (t) => {
   const { binDir, env, first } = setupLink(t, ["--link"]);
   assert.equal(first.code, 0, first.stderr);
   const shim = path.join(binDir, "bridge");
@@ -29,7 +32,7 @@ test("--link creates an executable bridge that runs this copy", (t) => {
   assert.equal(JSON.parse(ran.stdout).ready, true);
 });
 
-test("--link again replaces our own bridge, and finds it on PATH", (t) => {
+test("--link again replaces our own bridge, and finds it on PATH", { skip: SKIP }, (t) => {
   const binDir = path.join(tempDir(t), "bin");
   const env = { PATH: `${fakePath(t, ["codex"])}${path.delimiter}${binDir}` };
   runBridge(["setup", "--link", "--bin-dir", binDir], env);
@@ -40,7 +43,7 @@ test("--link again replaces our own bridge, and finds it on PATH", (t) => {
   assert.equal(result.onPath, true);
 });
 
-test("--link and --unlink leave a bridge that is not ours alone", (t) => {
+test("--link and --unlink leave a bridge that is not ours alone", { skip: SKIP }, (t) => {
   const { binDir, run } = setupLink(t, null);
   fs.mkdirSync(binDir, { recursive: true });
   const foreign = path.join(binDir, "bridge");
@@ -53,7 +56,7 @@ test("--link and --unlink leave a bridge that is not ours alone", (t) => {
   }
 });
 
-test("--unlink removes our bridge, and says when there is none", (t) => {
+test("--unlink removes our bridge, and says when there is none", { skip: SKIP }, (t) => {
   const { binDir, run } = setupLink(t, ["--link"]);
   const removed = run(["--unlink"]);
   assert.equal(removed.code, 0, removed.stderr);
@@ -64,7 +67,7 @@ test("--unlink removes our bridge, and says when there is none", (t) => {
   assert.match(again.stdout, /^Nothing to remove/);
 });
 
-test("a bridge whose copy is gone says what to do", (t) => {
+test("a bridge whose copy is gone says what to do", { skip: SKIP }, (t) => {
   const dir = tempDir(t);
   const shim = path.join(dir, "bridge");
   fs.writeFileSync(shim, shimText(path.join(dir, "it's gone", "bridge.mjs")), { mode: 0o755 });
@@ -110,7 +113,7 @@ async function setupWith(args, env, files) {
   return { code, out: io.stdout.text, err: io.stderr.text };
 }
 
-test("--link leaves a bridge it may not read alone", async () => {
+test("--link leaves a bridge it may not read alone", { skip: SKIP }, async () => {
   const files = memoryFiles({ unreadable: ["/home/me/.local/bin/bridge"] });
   const result = await setupWith(["--link"], { HOME: "/home/me" }, files);
   assert.equal(result.code, 1);
@@ -118,14 +121,14 @@ test("--link leaves a bridge it may not read alone", async () => {
   assert.equal(files.store.size, 0);
 });
 
-test("--link with an empty HOME uses the home folder, not the current one", async () => {
+test("--link with an empty HOME uses the home folder, not the current one", { skip: SKIP }, async () => {
   const files = memoryFiles({ home: "/home/real" });
   const result = await setupWith(["--link", "--json"], { HOME: "" }, files);
   assert.equal(JSON.parse(result.out).path, "/home/real/.local/bin/bridge");
   assert.ok(files.store.has("/home/real/.local/bin/bridge"));
 });
 
-test("--link sees its folder on PATH written with ~ or through a link", async () => {
+test("--link sees its folder on PATH written with ~ or through a link", { skip: SKIP }, async () => {
   const home = { HOME: "/home/me" };
   const tilde = await setupWith(
     ["--link", "--json"],
