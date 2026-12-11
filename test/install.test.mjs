@@ -15,8 +15,17 @@ const SHELLS = new Set(["/bin/sh", "/bin/powershell"]);
  * sandbox hides. Running an install command puts `installs` on PATH (or not, when the
  * install fails), as a real installer would. Any file effect fails the test.
  */
-function machine({ onPath, hidden = [], platform = "darwin", installs = null, installCode = 0, env = {} }) {
+function machine({
+  onPath,
+  hidden = [],
+  platform = "darwin",
+  installs = null,
+  installsHidden = false,
+  installCode = 0,
+  env = {},
+}) {
   const path = new Set(onPath);
+  const hiddenNow = new Set(hidden);
   const calls = [];
   const lookups = [];
   const envs = [];
@@ -40,13 +49,13 @@ function machine({ onPath, hidden = [], platform = "darwin", installs = null, in
     },
     findBlockedExecutable: (name, _env, lookupPlatform) => {
       lookups.push(lookupPlatform);
-      return hidden.includes(name) ? `/bin/${name}` : null;
+      return hiddenNow.has(name) ? `/bin/${name}` : null;
     },
     run: async (command, args, options) => {
       calls.push([command, ...args]);
       envs.push(options?.env);
       if (SHELLS.has(command)) {
-        if (installCode === 0 && installs !== null) path.add(installs);
+        if (installCode === 0 && installs !== null) (installsHidden ? hiddenNow : path).add(installs);
         return {
           code: installCode,
           stdout: "installing\ndone\n",
@@ -60,8 +69,8 @@ function machine({ onPath, hidden = [], platform = "darwin", installs = null, in
   return { streams, calls, lookups, envs, installs: () => calls.filter(([command]) => SHELLS.has(command)) };
 }
 
-async function report(streams, argv) {
-  assert.equal(await main(["setup", ...argv, "--json"], streams), EXIT_OK);
+async function report(streams, argv, code = EXIT_OK) {
+  assert.equal(await main(["setup", ...argv, "--json"], streams), code);
   return JSON.parse(streams.stdout.text).harnesses[0];
 }
 
@@ -130,7 +139,7 @@ test("--install runs the command with sh, checks again and reports the run", asy
 test("an install that exits 0 but leaves no CLI is not reported as done", async () => {
   // `curl … | sh` exits 0 when curl fails: sh reads nothing and succeeds.
   const { streams } = machine({ onPath: ["sh", "curl", "bash"], installs: null });
-  assert.equal(await main(["setup", "--target", "claude", "--install"], streams), EXIT_OK);
+  assert.equal(await main(["setup", "--target", "claude", "--install"], streams), EXIT_REFUSED);
   const text = streams.stdout.text;
   assert.match(
     text,
@@ -138,9 +147,19 @@ test("an install that exits 0 but leaves no CLI is not reported as done", async 
   );
   assert.doesNotMatch(text, /: done/);
   assert.match(text, /installed {2}no/);
-  // Seen live: the installer put claude in ~/.local/bin, which was not on PATH.
-  assert.match(text, /next: The installer finished, but `claude` is not on PATH/);
-  assert.doesNotMatch(text, /next: Install Claude Code/);
+  // Seen live: the installer put claude in ~/.local/bin, which was not on PATH. A failed
+  // download looks the same from here, so the step covers both.
+  assert.match(
+    text,
+    /next: The installer exited 0, but `claude` is not on PATH\. If its output above names a folder, add it to PATH and open a new terminal; if not, install Claude Code yourself: curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/,
+  );
+});
+
+test("a CLI a sandbox hides after the install is not reported as done", async () => {
+  const { streams } = machine({ onPath: ["sh", "curl", "bash"], installs: "claude", installsHidden: true });
+  const claude = await report(streams, ["--target", "claude", "--install"], EXIT_REFUSED);
+  assert.equal(claude.installed, null);
+  assert.equal(claude.installRun.found, false);
 });
 
 test("every lookup uses the platform setup was given", async () => {
@@ -182,7 +201,7 @@ test("on Windows the installer does not inherit PowerShell 7's module path", asy
 
 test("a failed install is reported with its output and not offered again", async () => {
   const { streams, installs } = machine({ onPath: ["sh", "curl"], installCode: 1 });
-  assert.equal(await main(["setup", "--target", "codex", "--install"], streams), EXIT_OK);
+  assert.equal(await main(["setup", "--target", "codex", "--install"], streams), EXIT_REFUSED);
   assert.equal(installs().length, 1);
   const text = streams.stdout.text;
   assert.match(
@@ -201,6 +220,11 @@ const nothingOffered = {
   "a tool the command needs is missing": { onPath: ["sh", "curl"], target: "claude" },
   "no sh": { onPath: ["curl", "bash"], target: "codex" },
   "Windows without PowerShell": { platform: "win32", onPath: ["sh", "curl", "bash"], target: "claude" },
+  "the OS has no installer (FreeBSD)": {
+    platform: "freebsd",
+    onPath: ["sh", "curl", "bash"],
+    target: "claude",
+  },
   "inside Codex's sandbox": {
     onPath: ["sh", "curl"],
     target: "codex",
@@ -231,8 +255,25 @@ for (const argv of [
   });
 }
 
-test("--link is refused on Windows: the command it writes is a sh script", async () => {
-  const { streams } = machine({ platform: "win32", onPath: [] });
-  assert.equal(await main(["setup", "--link", "--bin-dir", "C:\\bin"], streams), EXIT_REFUSED);
-  assert.match(streams.stderr.text, /^bridge: .*Windows/);
+for (const flag of ["--link", "--unlink"]) {
+  test(`${flag} is refused on Windows: the command it writes is a sh script`, async () => {
+    const { streams } = machine({ platform: "win32", onPath: [] });
+    assert.equal(await main(["setup", flag, "--bin-dir", "C:\\bin"], streams), EXIT_REFUSED);
+    assert.match(streams.stderr.text, /^bridge: .*Windows/);
+
+    const json = machine({ platform: "win32", onPath: [] }).streams;
+    assert.equal(await main(["setup", flag, "--json"], json), EXIT_REFUSED);
+    const refusal = JSON.parse(json.stderr.text);
+    assert.equal(refusal.ok, false);
+    assert.match(refusal.message, /Windows/);
+  });
+}
+
+test("an OS without an installer gets a hint, not a command", async () => {
+  const { streams } = machine({ platform: "freebsd", onPath: ["sh", "curl", "bash"] });
+  const claude = await report(streams, ["--target", "claude"]);
+  assert.equal(
+    claude.nextSteps[0],
+    "Install Claude Code by its own documentation: the bridge has no installer for freebsd",
+  );
 });

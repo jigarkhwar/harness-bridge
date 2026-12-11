@@ -39,8 +39,8 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")} [--insta
 
 /**
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
- * { env, stdout, stderr, run?, findExecutable?, findBlockedExecutable?, processAncestry?,
- *   files?, nodeVersion? }.
+ * { env, stdout, stderr, platform?, run?, findExecutable?, findBlockedExecutable?,
+ *   processAncestry?, files?, nodeVersion? }.
  * `commands` is the command table; tests pass their own. Returns the exit code.
  */
 export async function main(argv, io, commands = COMMANDS) {
@@ -105,7 +105,9 @@ async function runSetup(rest, io) {
     },
   });
   io.stdout.write(options.json ? `${JSON.stringify(report, null, 2)}\n` : renderSetup(report));
-  return EXIT_OK;
+  // An install that leaves no CLI behind failed, whatever the installer's exit code.
+  const failed = report.harnesses.some((harness) => harness.installRun !== null && !harness.installRun.found);
+  return failed ? EXIT_REFUSED : EXIT_OK;
 }
 
 // setup --link | --unlink: the `bridge` command on PATH.
@@ -118,8 +120,10 @@ function runLink(options, io) {
     return usageError(io, `${other} does not go with --link or --unlink`);
   }
   if ((io.platform ?? process.platform) === "win32") {
+    const message =
+      "--link and --unlink are not supported on Windows: the command they write is a sh script. Skills run the plugin's own copy there.";
     io.stderr.write(
-      "bridge: --link and --unlink are not supported on Windows: the command they write is a sh script. Skills run the plugin's own copy there.\n",
+      options.json ? `${JSON.stringify({ ok: false, message }, null, 2)}\n` : `bridge: ${message}\n`,
     );
     return EXIT_REFUSED;
   }

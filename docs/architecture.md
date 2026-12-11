@@ -57,13 +57,15 @@ shows its output as is. The one exception is setup: when the bridge can install 
 asks the user, and on a yes runs the same command again with `--install`. All behaviour is behind the bridge's interface:
 
 ```text
-bridge setup     [--target claude|codex|agy] [--json]
+bridge setup     [--target claude|codex|agy [--install]] [--json]
+bridge setup     --link | --unlink [--bin-dir <dir>] [--json]
 bridge review    --target <h> [--base <ref> | --commit <sha>] [--focus "<text>"] [--model <id>] [--bg]   # planned
 bridge transfer  --target <h> [--session <id>] [--native] [--launch]                                    # planned
 bridge jobs      [list | show <id> | cancel <id>]                                                       # planned
 ```
 
-- Exit codes: 0 done, 1 failed, 64 usage error. `review` will add one for "found problems".
+- Exit codes: 0 done, 1 failed (a refused `--link`, or an install that left no CLI), 64 usage
+  error. `review` will add one for "found problems".
 - The output of the called harness is passed on verbatim, followed by the command that resumes its
   session.
 - The model is never chosen by the bridge: without `--model` the called harness uses its default.

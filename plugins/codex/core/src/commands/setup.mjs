@@ -24,7 +24,7 @@ export async function setup({ targets, host, codexSandbox = null, nodeVersion, s
         const ran = await runInstall(plan, system);
         probed = await probe(harness, system);
         // An exit code alone is not enough: `curl … | sh` exits 0 when curl fails.
-        installRun = { ...ran, found: probed.installed !== false };
+        installRun = { ...ran, found: probed.installed === true };
       }
       // Seen live: in Codex's workspace-write sandbox `claude auth status` says signed
       // out and `agy usage` cannot reach its server, though both are signed in.
@@ -56,8 +56,10 @@ function nextSteps(harness, status, host, codexSandbox, platform, installRun) {
   if (status.blocked !== null && status.blocked !== undefined) {
     steps.push(`${status.blocked}: ${blockedBy(host)}`);
   } else if (!status.installed && installRun?.code === 0) {
+    // Either the CLI went to a folder not on PATH (seen live), or the download failed:
+    // `curl … | sh` exits 0 then too. Only the installer's output tells them apart.
     steps.push(
-      `The installer finished, but \`${harness.binary}\` is not on PATH: add the folder it names above to PATH, then open a new terminal.`,
+      `The installer exited 0, but \`${harness.binary}\` is not on PATH. If its output above names a folder, add it to PATH and open a new terminal; if not, install ${harness.title} yourself: ${installRun.command}`,
     );
   } else if (!status.installed) {
     steps.push(installHint(harness, platform));

@@ -52,5 +52,11 @@ agy's review (2026-12-11, gemini-4-neon) found a shim the Windows `--link` test 
 the repository before the refusal existed, an exit code taken for a finished install, and the
 platform not reaching the lookups; all fixed, and the tests now fail on any file effect.
 
+A second review by agy (2026-12-11), after CI: setup now exits 1 when an install leaves no CLI,
+counts a CLI a sandbox hides after it as not found, offers no installer on an OS other than
+macOS, Linux and Windows, no longer blames PATH alone when the installer exits 0 with nothing on
+PATH (a failed download does that too), and answers a refused `--link` on Windows in JSON when
+asked.
+
 Not part of it: asking Codex for escalation when its sandbox hides a sign-in (the maintainer chose
 not to, 2026-12-11).

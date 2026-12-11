@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Check that the Claude Code CLI is installed and signed in, so the claude plugin can call it; offers to install a missing CLI, and can install or remove the `bridge` command. Use when the user runs claude:setup, or when another claude command says Claude Code is not ready.
+description: Check that the Claude Code CLI is installed and signed in, so the claude plugin can call it; offers to install a missing CLI when the bridge can, and can install or remove the `bridge` command. Use when the user runs claude:setup, or when another claude command says Claude Code is not ready.
 allowed-tools: Bash(bridge:*), Bash(node:*), AskUserQuestion
 ---
 
