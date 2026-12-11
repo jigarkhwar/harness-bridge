@@ -40,7 +40,13 @@ Live on 2026-12-11, each in an empty home folder, with no model turn:
   setup said "exit 0, but `claude` is still not found on PATH". Its next step then still said to
   install Claude Code, so it now says to add the installer's folder to PATH.
 
-Not run: Windows, and a failed download.
+- Windows, in CI (windows-latest): Claude Code 2.1.345 in `%USERPROFILE%\.local\bin` and Codex
+  0.177.1 in `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`. The first run failed: Windows
+  PowerShell started from PowerShell 7 inherits its `PSModulePath` and could not load
+  `Get-FileHash`; the installer now runs without that variable. CI repeats all six installs on
+  every push.
+
+Not run: a failed download.
 
 agy's review (2026-12-11, gemini-4-neon) found a shim the Windows `--link` test had written into
 the repository before the refusal existed, an exit code taken for a finished install, and the
