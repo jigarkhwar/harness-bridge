@@ -85,8 +85,8 @@ Each install command is the vendor's own installer for the platform: macOS and L
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| install, macOS and Linux | `curl -fsSL https://claude.ai/install.sh \| bash` | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh` | none: the hint says what to do |
-| install, Windows | `irm https://claude.ai/install.ps1 \| iex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` | none |
+| install, macOS and Linux | `curl -fsSL https://claude.ai/install.sh \| bash` | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh` | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` |
+| install, Windows | `irm https://claude.ai/install.ps1 \| iex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` | `irm https://antigravity.google/cli/install.ps1 \| iex` |
 | version | `claude --version` | `codex --version` | `agy --version` |
 | signed in | `claude auth status --json` → `loggedIn` | `codex login status`, exit 0 | `agy usage --json` → `status: SUCCESS` |
 

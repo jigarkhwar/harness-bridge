@@ -70,12 +70,11 @@ const FAMILIES = { darwin: "posix", linux: "posix", win32: "win32" };
 
 function installFor(harness, platform) {
   const family = FAMILIES[platform];
-  return family === undefined ? undefined : harness.install?.[family];
+  return family === undefined ? undefined : harness.install[family];
 }
 
 /** What to run to install `harness` on `platform`, for a person to read. */
 export function installHint(harness, platform) {
-  if (harness.install === null) return harness.installHint;
   const install = installFor(harness, platform);
   return install === undefined
     ? `Install ${harness.title} by its own documentation: the bridge has no installer for ${platform}`
