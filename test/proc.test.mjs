@@ -31,6 +31,22 @@ test("findExecutable skips PATH entries it cannot use", (t) => {
   }
 });
 
+test("findExecutable on Windows tries PATHEXT and needs no execute bit", (t) => {
+  const a = tempDir(t);
+  const b = tempDir(t);
+  fs.writeFileSync(path.join(a, "claude.txt"), "");
+  fs.writeFileSync(path.join(b, "claude.exe"), "");
+  fs.writeFileSync(path.join(b, "codex.cmd"), "");
+  const env = { PATH: `${a};${b}`, PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+  assert.equal(findExecutable("claude", env, "win32"), path.join(b, "claude.exe"));
+  assert.equal(findExecutable("codex", env, "win32"), path.join(b, "codex.cmd"));
+  assert.equal(findExecutable("agy", env, "win32"), null);
+  // Without PATHEXT, Windows' own default list applies.
+  assert.equal(findExecutable("claude", { PATH: b }, "win32"), path.join(b, "claude.exe"));
+  // Elsewhere a file without the execute bit is not a match.
+  assert.equal(findExecutable("claude.exe", { PATH: b }, "linux"), null);
+});
+
 test("run collects output and the exit code", async () => {
   const result = await run(process.execPath, [
     "-e",

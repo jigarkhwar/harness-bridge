@@ -25,11 +25,13 @@ const COMMANDS = { setup: { startsSession: false, run: runSetup } };
 // The copy of the bridge that is running: what `setup --link` points `bridge` at.
 const ENTRY = path.resolve(fileURLToPath(new URL("../bin/bridge.mjs", import.meta.url)));
 
-const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json]
+const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")} [--install]] [--json]
        bridge setup --link | --unlink [--bin-dir <dir>] [--json]
 
   setup           Check that the target harness CLI is installed and signed in.
                   Without --target, checks all of them.
+  setup --install Install the target's CLI when it is missing and the bridge can run
+                  its installer here, then check again.
   setup --link    Put a \`bridge\` command into --bin-dir (default ~/.local/bin) that runs
                   this copy of the bridge. Never replaces a file that is not its own.
   setup --unlink  Remove that command again.
@@ -68,6 +70,7 @@ async function runSetup(rest, io) {
         json: { type: "boolean", default: false },
         link: { type: "boolean", default: false },
         unlink: { type: "boolean", default: false },
+        install: { type: "boolean", default: false },
         "bin-dir": { type: "string" },
       },
       strict: true,
@@ -76,28 +79,15 @@ async function runSetup(rest, io) {
   } catch (error) {
     return usageError(io, error.message);
   }
+  if (options.link || options.unlink) return runLink(options, io);
   if (options.target !== undefined && !HARNESS_NAMES.includes(options.target)) {
     return usageError(io, `unknown target: ${options.target}`);
   }
-  if (options.link && options.unlink) {
-    return usageError(io, "--link and --unlink exclude each other");
+  if (options.install && options.target === undefined) {
+    return usageError(io, "--install needs --target");
   }
-  if (options.target !== undefined && (options.link || options.unlink)) {
-    return usageError(io, "--target does not go with --link or --unlink");
-  }
-  if (options["bin-dir"] !== undefined && !options.link && !options.unlink) {
+  if (options["bin-dir"] !== undefined) {
     return usageError(io, "--bin-dir goes with --link or --unlink");
-  }
-  if (options.link || options.unlink) {
-    const files = io.files ?? nodeFiles;
-    const binDir = path.resolve(options["bin-dir"] ?? defaultBinDir(io.env, files));
-    const result = options.link
-      ? link({ binDir, entry: ENTRY, env: io.env, files })
-      : unlink({ binDir, files });
-    (result.ok ? io.stdout : io.stderr).write(
-      options.json ? `${JSON.stringify(result, null, 2)}\n` : renderLink(result),
-    );
-    return result.ok ? EXIT_OK : EXIT_REFUSED;
   }
 
   const report = await setup({
@@ -105,8 +95,10 @@ async function runSetup(rest, io) {
     host: detectHost(io.env, (io.processAncestry ?? processAncestry)()),
     codexSandbox: codexSandbox(io.env),
     nodeVersion: io.nodeVersion ?? process.versions.node,
+    install: options.install,
     system: {
       env: io.env,
+      platform: io.platform ?? process.platform,
       run: io.run ?? runProcess,
       findExecutable: io.findExecutable ?? findOnPath,
       findBlockedExecutable: io.findBlockedExecutable ?? findBlockedExecutable,
@@ -114,6 +106,32 @@ async function runSetup(rest, io) {
   });
   io.stdout.write(options.json ? `${JSON.stringify(report, null, 2)}\n` : renderSetup(report));
   return EXIT_OK;
+}
+
+// setup --link | --unlink: the `bridge` command on PATH.
+function runLink(options, io) {
+  const other = options.target !== undefined ? "--target" : options.install ? "--install" : null;
+  if (options.link && options.unlink) {
+    return usageError(io, "--link and --unlink exclude each other");
+  }
+  if (other !== null) {
+    return usageError(io, `${other} does not go with --link or --unlink`);
+  }
+  if ((io.platform ?? process.platform) === "win32") {
+    io.stderr.write(
+      "bridge: --link and --unlink are not supported on Windows: the command they write is a sh script. Skills run the plugin's own copy there.\n",
+    );
+    return EXIT_REFUSED;
+  }
+  const files = io.files ?? nodeFiles;
+  const binDir = path.resolve(options["bin-dir"] ?? defaultBinDir(io.env, files));
+  const result = options.link
+    ? link({ binDir, entry: ENTRY, env: io.env, files })
+    : unlink({ binDir, files });
+  (result.ok ? io.stdout : io.stderr).write(
+    options.json ? `${JSON.stringify(result, null, 2)}\n` : renderLink(result),
+  );
+  return result.ok ? EXIT_OK : EXIT_REFUSED;
 }
 
 function usageError(io, message) {

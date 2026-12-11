@@ -20,5 +20,6 @@ node scripts/build.mjs --check     # fails when plugins/ is out of date
 - Tests never reach a real harness: they put fake CLIs on a PATH of their own. A live run costs the
   maintainer's quota: say what it costs and get a yes first.
 - The bridge never chooses a model; the user passes `--model`, or the called harness uses its default.
-- Skills stay thin: one bridge command, output shown as is.
+- Skills stay thin: one bridge command, output shown as is. The one exception: setup asks before
+  an install and, on the user's yes, runs the same command again with `--install` (backlog 020).
 - Nothing is pushed or published before the maintainer has reviewed it (backlog 017).

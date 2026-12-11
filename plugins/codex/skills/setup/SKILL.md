@@ -1,12 +1,12 @@
 ---
 name: setup
-description: Check that the Codex CLI is installed and signed in, so the codex plugin can call it; can also install or remove the `bridge` command. Use when the user runs codex:setup, or when another codex command says Codex is not ready.
-allowed-tools: Bash(bridge:*), Bash(node:*)
+description: Check that the Codex CLI is installed and signed in, so the codex plugin can call it; offers to install a missing CLI, and can install or remove the `bridge` command. Use when the user runs codex:setup, or when another codex command says Codex is not ready.
+allowed-tools: Bash(bridge:*), Bash(node:*), AskUserQuestion
 ---
 
 # Codex setup
 
-Run one command:
+Run:
 
 ```bash
 bridge setup --target codex
@@ -31,8 +31,13 @@ for `/a/b/codex/skills/setup` it is `/a/b/codex`. Write the path out in full; do
 
 Then:
 - Reply with the command's output in a code block, unchanged. Do not summarize or reword it.
-- If Codex is not installed or not signed in, the output names the next steps: do not install
-  anything and do not sign in for the user.
+- If the output says `the bridge can run it: add --install`, ask the user once whether to install
+  Codex now, and wait for the answer. Use this harness's question tool if it has one (in Claude
+  Code, `AskUserQuestion`) with two options, `Install Codex (Recommended)` first and
+  `Skip for now`; otherwise ask in one short question. On a yes, run the same command again with
+  `--install` added: it installs, checks again and prints the result, which you reply with as
+  above. On a no, stop.
+- Otherwise do not install anything. Never sign in for the user: the output names the next steps.
 - When `bridge` was not found or its copy was gone, tell the user that `codex:setup --link`
-  installs it.
-- Run no other command.
+  installs it, except on Windows, where `--link` is not supported.
+- Run no other command than these.

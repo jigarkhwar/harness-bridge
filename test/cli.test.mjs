@@ -45,7 +45,7 @@ test("setup reports a missing harness with its install hint", async () => {
     report.harnesses.map((h) => [h.name, h.installed, h.ready]),
     [["codex", false, false]],
   );
-  assert.match(report.harnesses[0].nextSteps[0], /brew install codex/);
+  assert.match(report.harnesses[0].nextSteps[0], /chatgpt\.com\/codex\/install\.sh/);
 });
 
 test("setup refuses an old Node.js", async () => {
