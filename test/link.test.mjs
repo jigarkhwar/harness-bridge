@@ -3,9 +3,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-
+import { main } from "../core/src/cli.mjs";
 import { SHIM_MARKER, shimText } from "../core/src/commands/link.mjs";
-import { fakePath, REPO_ROOT, runBridge, tempDir } from "./support.mjs";
+import { capture, fakePath, REPO_ROOT, runBridge, tempDir } from "./support.mjs";
 
 const ENTRY = path.join(REPO_ROOT, "core", "bin", "bridge.mjs");
 
@@ -85,3 +85,59 @@ for (const args of [
     assert.match(result.stderr, /^bridge: /);
   });
 }
+
+/** An in-memory folder for link and unlink: path -> text, plus files it may not read. */
+function memoryFiles({ home = "/home/me", links = {}, unreadable = [] } = {}) {
+  const store = new Map();
+  const denied = new Set(unreadable);
+  return {
+    store,
+    lstat: (file) => (store.has(file) || denied.has(file) ? { isFile: () => true } : undefined),
+    readText(file) {
+      if (denied.has(file)) throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+      return store.get(file);
+    },
+    writeExecutable: (file, text) => store.set(file, text),
+    remove: (file) => store.delete(file),
+    realpath: (file) => links[file] ?? file,
+    homedir: () => home,
+  };
+}
+
+async function setupWith(args, env, files) {
+  const io = { env, stdout: capture(), stderr: capture(), files };
+  const code = await main(["setup", ...args], io);
+  return { code, out: io.stdout.text, err: io.stderr.text };
+}
+
+test("--link leaves a bridge it may not read alone", async () => {
+  const files = memoryFiles({ unreadable: ["/home/me/.local/bin/bridge"] });
+  const result = await setupWith(["--link"], { HOME: "/home/me" }, files);
+  assert.equal(result.code, 1);
+  assert.match(result.err, /\/home\/me\/\.local\/bin\/bridge exists and cannot be read: left alone/);
+  assert.equal(files.store.size, 0);
+});
+
+test("--link with an empty HOME uses the home folder, not the current one", async () => {
+  const files = memoryFiles({ home: "/home/real" });
+  const result = await setupWith(["--link", "--json"], { HOME: "" }, files);
+  assert.equal(JSON.parse(result.out).path, "/home/real/.local/bin/bridge");
+  assert.ok(files.store.has("/home/real/.local/bin/bridge"));
+});
+
+test("--link sees its folder on PATH written with ~ or through a link", async () => {
+  const home = { HOME: "/home/me" };
+  const tilde = await setupWith(
+    ["--link", "--json"],
+    { ...home, PATH: "/usr/bin:~/.local/bin" },
+    memoryFiles(),
+  );
+  assert.equal(JSON.parse(tilde.out).onPath, true);
+
+  const linked = memoryFiles({ links: { "/home/me/bin": "/home/me/.local/bin" } });
+  const viaLink = await setupWith(["--link", "--json"], { ...home, PATH: "/home/me/bin" }, linked);
+  assert.equal(JSON.parse(viaLink.out).onPath, true);
+
+  const elsewhere = await setupWith(["--link", "--json"], { ...home, PATH: "/usr/bin" }, memoryFiles());
+  assert.equal(JSON.parse(elsewhere.out).onPath, false);
+});

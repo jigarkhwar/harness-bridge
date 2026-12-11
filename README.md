@@ -39,7 +39,7 @@ openai's until ours covers what you use (backlog 016).
 | Command | What it does |
 |---|---|
 | `<harness>:setup` | Checks that the harness's CLI is installed and signed in. Runs no model. |
-| `<harness>:setup --link` | Installs a `bridge` command into `~/.local/bin`; `--unlink` removes it. |
+| `<harness>:setup --link` | Installs a `bridge` command into `~/.local/bin` (`--bin-dir` for another folder); `--unlink` removes it. |
 
 Every command runs the bridge: `bridge …` when `--link` has installed it, otherwise the plugin's
 own `core/bin/bridge.mjs`. You can run it yourself:

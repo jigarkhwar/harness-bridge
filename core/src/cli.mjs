@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { nestedRefusal } from "./child.mjs";
-import { defaultBinDir, link, renderLink, unlink } from "./commands/link.mjs";
+import { defaultBinDir, link, nodeFiles, renderLink, unlink } from "./commands/link.mjs";
 import { renderSetup, setup } from "./commands/setup.mjs";
 import { HARNESS_NAMES } from "./harness/index.mjs";
 import { codexSandbox, detectHost } from "./host.mjs";
@@ -38,7 +38,7 @@ const USAGE = `Usage: bridge setup [--target ${HARNESS_NAMES.join("|")}] [--json
 /**
  * The bridge command line. Every effect goes through `io`, so tests pass fakes:
  * { env, stdout, stderr, run?, findExecutable?, findBlockedExecutable?, processAncestry?,
- *   nodeVersion? }.
+ *   files?, nodeVersion? }.
  * `commands` is the command table; tests pass their own. Returns the exit code.
  */
 export async function main(argv, io, commands = COMMANDS) {
@@ -89,8 +89,11 @@ async function runSetup(rest, io) {
     return usageError(io, "--bin-dir goes with --link or --unlink");
   }
   if (options.link || options.unlink) {
-    const binDir = path.resolve(options["bin-dir"] ?? defaultBinDir(io.env));
-    const result = options.link ? link({ binDir, entry: ENTRY, env: io.env }) : unlink({ binDir });
+    const files = io.files ?? nodeFiles;
+    const binDir = path.resolve(options["bin-dir"] ?? defaultBinDir(io.env, files));
+    const result = options.link
+      ? link({ binDir, entry: ENTRY, env: io.env, files })
+      : unlink({ binDir, files });
     (result.ok ? io.stdout : io.stderr).write(
       options.json ? `${JSON.stringify(result, null, 2)}\n` : renderLink(result),
     );

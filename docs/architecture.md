@@ -137,10 +137,11 @@ As in openai's plugin: `--bg` starts a detached worker; records live outside the
 
 ## Finding the script
 
-A skill runs `bridge …`. `bridge setup --link` puts that command into `~/.local/bin`: a shell
-script, marked as harness-bridge's, that runs the copy of the bridge that made it, and says so when
-a plugin update removed that copy. `--unlink` removes it; neither touches a `bridge` that is not
-ours.
+A skill runs `bridge …`. `bridge setup --link` puts that command into `~/.local/bin` (or
+`--bin-dir`): a shell script, marked as harness-bridge's, that runs the copy of the bridge that
+made it, and says so when a plugin update removed that copy. `--unlink` removes it; neither touches
+a `bridge` that is not ours or cannot be read. Its file operations come through `io`, so tests run
+it on an in-memory folder.
 
 Without `bridge` on PATH, or for `--link`, a skill runs its plugin's own copy,
 `node "<plugin-root>/core/bin/bridge.mjs"`. agy leaves `${CLAUDE_PLUGIN_ROOT}` in a skill as literal
