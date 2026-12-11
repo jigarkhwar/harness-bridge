@@ -1,5 +1,5 @@
 import { parseJson } from "../json.mjs";
-import { reviewInstructions } from "./review-prompt.mjs";
+import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
 // How Codex's review text heads its findings (codex-rs/protocol/src/review_format.rs).
 const FINDINGS_HEADER = /^(Review comment|Full review comments):$/m;
@@ -35,7 +35,7 @@ export const codex = {
       if (commit !== undefined) return [...args, "--commit", commit];
       return [...args, "--uncommitted"];
     },
-    parse(stdout) {
+    parse(stdout, { focus } = {}) {
       let sessionId = null;
       let text = null;
       for (const line of stdout.split("\n")) {
@@ -44,7 +44,11 @@ export const codex = {
         if (event?.type === "item.completed" && event.item?.type === "agent_message") text = event.item.text;
       }
       if (sessionId === null || text === null) return null;
-      return { text: text.trim(), sessionId, findings: FINDINGS_HEADER.test(text) };
+      // With --focus the prompt asks for a verdict line, and without one nothing is known.
+      // The native targets head their findings instead.
+      const answer = splitVerdict(text);
+      const heading = FINDINGS_HEADER.test(text) || (focus === undefined ? false : null);
+      return { ...answer, sessionId, findings: answer.findings ?? heading };
     },
     resume: (id) => `codex resume ${id}`,
   },

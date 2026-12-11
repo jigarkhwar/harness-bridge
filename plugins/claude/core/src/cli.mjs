@@ -122,6 +122,8 @@ async function runSetup(rest, io) {
 
 // A ref goes into git and into the reviewer's command line: no option, no spaces.
 const REF = /^[A-Za-z0-9_][A-Za-z0-9_./@{}~^-]*$/;
+// Model names also take ":" and "[1m]".
+const MODEL = /^[A-Za-z0-9_][A-Za-z0-9_./:@[\]-]*$/;
 
 async function runReview(rest, io) {
   let options;
@@ -147,7 +149,7 @@ async function runReview(rest, io) {
     return usageError(io, "--base and --commit exclude each other");
   }
   for (const name of ["base", "commit", "model"]) {
-    if (options[name] !== undefined && !REF.test(options[name])) {
+    if (options[name] !== undefined && !(name === "model" ? MODEL : REF).test(options[name])) {
       return usageError(io, `--${name} is not a ${name === "model" ? "model name" : "git ref"}`);
     }
   }
@@ -159,13 +161,16 @@ async function runReview(rest, io) {
       platform: io.platform ?? process.platform,
       run: io.run ?? runProcess,
       findExecutable: io.findExecutable ?? findOnPath,
+      exists: io.exists,
+      writeDiff: io.writeDiff,
     },
   });
   if (result.error !== undefined) {
     const sandbox = codexSandbox(io.env);
-    const hint = sandbox?.networkDisabled
-      ? "\nCodex runs this in its sandbox, with the network off: allow it to run outside the sandbox."
-      : "";
+    const hint =
+      result.ran && sandbox?.networkDisabled
+        ? "\nCodex runs this in its sandbox, with the network off: allow it to run outside the sandbox."
+        : "";
     io.stderr.write(`bridge: ${result.error}${hint}\n`);
     return EXIT_REFUSED;
   }

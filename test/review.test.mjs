@@ -39,7 +39,8 @@ function machine({
         return answer;
       }
       if (args[0] === "status") return { code: 0, stdout: diff ? " M a.js\n" : "", stderr: "" };
-      if (args[0] === "diff") return { code: diff ? 1 : 0, stdout: "", stderr: "" };
+      if (args[0] === "diff")
+        return { code: diff && args.includes("--quiet") ? 1 : 0, stdout: "", stderr: "" };
       return { code: 0, stdout: diff ? "a.js\n" : "", stderr: "" };
     },
   };
@@ -116,10 +117,52 @@ test("agy: runs its code-review skill in plan mode", async () => {
   assert.equal(await review(streams, "--target", "agy", "--model", "m-2"), EXIT_OK);
   const { args } = calls[0];
   assert.deepEqual(args.slice(0, 6), ["--mode", "plan", "--output-format", "json", "--model", "m-2"]);
-  assert.equal(args[6], "-p");
-  assert.match(args[7], /code-review skill/);
-  assert.match(args[7], /uncommitted/);
+  const prompt = args.at(-1);
+  assert.match(prompt, /code-review skill/);
+  assert.match(prompt, /uncommitted/);
+  // The diff is in a file of the workspace, gone once the review is over.
+  const dir = args[args.lastIndexOf("--add-dir") + 1];
+  assert.ok(prompt.includes(path.join(dir, "changes.diff")));
+  assert.equal(fs.existsSync(dir), false);
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
+});
+
+test("agy: the skill's directory joins the workspace when it is there", async () => {
+  const stdout = JSON.stringify({
+    conversation_id: "c-1",
+    status: "SUCCESS",
+    response: "BRIDGE-VERDICT: clean",
+  });
+  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" }, env: { HOME: "/h" } });
+  streams.exists = () => true;
+  await review(streams, "--target", "agy");
+  assert.ok(calls[0].args.includes(path.join("/h", ".agents", "skills", "code-review")));
+});
+
+test("an empty answer is a failure, not a review", async () => {
+  const stdout = JSON.stringify({ conversation_id: "c-9", status: "SUCCESS", response: "" });
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "agy"), EXIT_REFUSED);
+  assert.match(streams.stderr.text, /empty review[\s\S]*agy --conversation c-9/);
+});
+
+test("codex: a verdict line wins over the missing heading and is not printed", async () => {
+  const stdout = codexEvents("A problem.\nBRIDGE-VERDICT: `findings`");
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex", "--focus", "x"), EXIT_FINDINGS);
+  assert.doesNotMatch(streams.stdout.text, /BRIDGE-VERDICT/);
+});
+
+test("codex: with --focus, an answer without a verdict is not clean", async () => {
+  const { streams } = machine();
+  assert.equal(await review(streams, "--target", "codex", "--focus", "x"), EXIT_FINDINGS);
+  assert.match(streams.stderr.text, /no verdict/);
+});
+
+test("a model name may carry a context suffix", async () => {
+  const { streams, calls } = machine();
+  await review(streams, "--target", "codex", "--model", "sonnet[1m]");
+  assert.ok(calls[0].args.includes("sonnet[1m]"));
 });
 
 test("a review without a verdict line is not reported as clean", async () => {

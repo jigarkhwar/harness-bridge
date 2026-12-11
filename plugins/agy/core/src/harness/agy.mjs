@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { parseJson } from "../json.mjs";
 import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
@@ -31,10 +33,16 @@ export const agy = {
   },
   // agy has no review command: its installed code-review skill is asked for by name.
   review: {
-    args({ base, commit, focus, model }) {
+    // Headless, agy cannot ask for a permission: it denies it and ends the turn. The skill
+    // lives outside the repository, so its directory joins the workspace.
+    skillDirs: (home) => [path.join(home, ".agents", "skills", "code-review")],
+    // A command it may not run ends the turn too, so it is given the diff to read.
+    needsDiffFile: true,
+    args({ base, commit, focus, model, skillDirs = [], diffFile }) {
       const args = ["--mode", "plan", "--output-format", "json"];
       if (model !== undefined) args.push("--model", model);
-      const prompt = `Use your code-review skill if you have one. ${reviewInstructions({ base, commit, focus })}`;
+      for (const dir of [...skillDirs, path.dirname(diffFile)]) args.push("--add-dir", dir);
+      const prompt = `Use your code-review skill if you have one. The diff to review is in the file ${diffFile}: read it and the files it names, and run no command. ${reviewInstructions({ base, commit, focus })}`;
       return [...args, "-p", prompt];
     },
     parse(stdout) {

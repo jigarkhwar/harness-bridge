@@ -1,6 +1,9 @@
 import { parseJson } from "../json.mjs";
 import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
+// git's empty tree: what a root commit, which has no parent, is compared with.
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
 /** Claude Code (`claude`). */
 export const claude = {
   name: "claude",
@@ -24,9 +27,10 @@ export const claude = {
   // Claude Code's own code-review skill, which takes a ref range. Anthropic's
   // code-review plugin reviews only GitHub pull requests, so it cannot be used here.
   review: {
-    args({ base, commit, focus, model }) {
+    args({ base, commit, rootCommit, focus, model }) {
+      const parent = rootCommit ? EMPTY_TREE : `${commit}^`;
       const range =
-        base !== undefined ? `${base}...HEAD` : commit !== undefined ? `${commit}^..${commit}` : "";
+        base !== undefined ? `${base}...HEAD` : commit !== undefined ? `${parent}..${commit}` : "";
       const command = range === "" ? "/code-review" : `/code-review ${range}`;
       const args = [
         "-p",

@@ -91,11 +91,11 @@ Each install command is the vendor's own installer for the platform: macOS and L
 | signed in | `claude auth status --json` → `loggedIn` | `codex login status`, exit 0 | `agy usage --json` → `status: SUCCESS` |
 
 `review`, on the uncommitted changes, `--base` or `--commit`; an empty diff starts no session
-(**not yet run live**):
+(each run live from a terminal on 2026-12-11, not yet from inside another harness):
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| command | `claude -p "/code-review …"`, plan mode, `git` reads allowed | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill |
+| command | `claude -p "/code-review …"`, plan mode, `git` reads allowed | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff is in a file it reads, as headless agy ends the turn on a command it may not run |
 | findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text | the verdict line |
 
 Claude Code's reviewer is its own `/code-review` skill: Anthropic's `code-review` plugin reviews

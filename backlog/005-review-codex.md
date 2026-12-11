@@ -15,4 +15,4 @@ Done when:
 - An empty diff is reported without calling Codex.
 - Tests with the fake CLI; one live run from Claude Code and one from agy.
 
-Written and tested with fakes (2026-12-11); the live runs are not done. Codex's native targets take no instructions, so with `--focus` the target is put in words.
+Written and tested with fakes (2026-12-11); run live from a terminal; the runs from inside the other harnesses are not done. Codex's native targets take no instructions, so with `--focus` the target is put in words.

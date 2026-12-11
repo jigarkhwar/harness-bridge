@@ -31,8 +31,8 @@ node "<plugin-root>/core/bin/bridge.mjs" review --target {{name}}
 for `/a/b/{{name}}/skills/review` it is `/a/b/{{name}}`. Write the path out in full; do not use `..`.
 
 Then:
-- A review takes minutes, up to 30. Give the command that long, or run it in the background and
-  wait for it.
+- A review takes minutes, up to 30: longer than a foreground command may be allowed. Run it in
+  the background if you can, and wait for it.
 - Reply with the command's output in a code block, unchanged. Do not summarize or reword it.
 - Exit code 2 means the review found something: it is a result, not a failure. Do not run it again.
 - Fix nothing unless the user then asks for it.

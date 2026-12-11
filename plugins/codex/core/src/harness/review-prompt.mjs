@@ -1,6 +1,6 @@
 /** What the bridge says to a reviewer that has no native review command. */
 
-const VERDICT = /^[ \t*_`]*BRIDGE-VERDICT:[ \t]*(findings|clean)[ \t*_`.]*$/im;
+const VERDICT = /^[ \t*_`]*BRIDGE-VERDICT:[ \t*_`]*(findings|clean)[ \t*_`.]*$/im;
 
 /** The changes under review, in words. */
 export function describeChanges({ base, commit }) {

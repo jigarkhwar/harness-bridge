@@ -51,7 +51,8 @@ const reviews = {
     ),
 };
 
-const handler = answers[name]?.[call] ?? (reviews[name]?.() === false ? undefined : () => {});
+const handler =
+  answers[name]?.[call] ?? (reviews[name] === undefined || reviews[name]() === false ? undefined : () => {});
 if (handler === undefined) {
   answer(99, "", `fake ${name}: unexpected call: ${call}\n`);
 } else {
