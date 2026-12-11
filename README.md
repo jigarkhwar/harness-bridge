@@ -6,7 +6,7 @@ review, or hand your session over to it.
 The command names the harness you call, as in openai's `codex` plugin: in Claude Code you type
 `/codex:review` or `/agy:review`, in Codex `$claude:review`, in agy `/codex:review`.
 
-**Status:** `setup` works; `review` is new and not yet checked live. Transfer and jobs are in the [backlog](backlog/README.md);
+**Status:** `setup` works; `review` was run live from a terminal, not yet from inside another harness. Transfer and jobs are in the [backlog](backlog/README.md);
 the design is in [docs/architecture.md](docs/architecture.md).
 
 ## Install
