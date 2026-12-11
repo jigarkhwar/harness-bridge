@@ -73,7 +73,8 @@ test("inside Codex's sandbox a failed sign-in check is not taken as signed out",
   });
   await main(["setup", "--target", "claude", "--json"], streams);
   const report = JSON.parse(streams.stdout.text);
-  assert.deepEqual(report.sandbox, { kind: "seatbelt", networkDisabled: true });
+  assert.deepEqual(report.codexSandbox, { kind: "seatbelt", networkDisabled: true });
+  assert.equal(report.harnesses[0].loggedIn, null);
   assert.equal(report.harnesses[0].ready, false);
   assert.match(
     report.harnesses[0].nextSteps[0],

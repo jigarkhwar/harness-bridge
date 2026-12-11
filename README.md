@@ -4,7 +4,7 @@ Call Claude Code, Codex and Antigravity (`agy`) from one another: ask another ha
 review, or hand your session over to it.
 
 The command names the harness you call, as in openai's `codex` plugin: in Claude Code you type
-`/codex:review` or `/agy:review`, in Codex `claude:review`, in agy `codex:review`.
+`/codex:review` or `/agy:review`, in Codex `$claude:review`, in agy `/codex:review`.
 
 **Status 0.1.0:** only `setup` works. Review, transfer and jobs are in the [backlog](backlog/README.md);
 the design is in [docs/architecture.md](docs/architecture.md).
