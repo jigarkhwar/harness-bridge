@@ -54,10 +54,14 @@ const INSTALL_OUTPUT_LINES = 20;
 
 // How an install command runs: Windows has PowerShell, every other system has sh.
 const SHELLS = {
-  posix: { binary: "sh", args: (command) => ["-c", command] },
+  posix: { binary: "sh", args: (command) => ["-c", command], unset: [] },
   win32: {
     binary: "powershell",
     args: (command) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+    // Started from PowerShell 7, Windows PowerShell inherits PS 7's module path and
+    // cannot load its own modules: Claude Code's installer failed on `Get-FileHash`
+    // in CI. Without the variable it builds its default path.
+    unset: ["PSModulePath"],
   },
 };
 
@@ -83,16 +87,20 @@ export function installer(harness, { env, findExecutable, platform }) {
   const executable = findExecutable(shell.binary, env, platform);
   const ready = install.needs.every((tool) => findExecutable(tool, env, platform) !== null);
   if (executable === null || !ready) return null;
-  return { command: install.command, executable, args: shell.args(install.command) };
+  return { command: install.command, executable, args: shell.args(install.command), unset: shell.unset };
 }
 
 /**
- * Runs a plan from `installer` in the child environment. Returns { command, code,
- * output }, `output` being the installer's last lines.
+ * Runs a plan from `installer` in the child environment, less the variables the plan
+ * unsets. Returns { command, code, output }, `output` being the installer's last lines.
  */
-export async function runInstall({ command, executable, args }, { env, run }) {
+export async function runInstall({ command, executable, args, unset }, { env, run }) {
+  const names = new Set(unset.map((name) => name.toLowerCase()));
+  const child = Object.fromEntries(
+    Object.entries(childEnvironment(env)).filter(([name]) => !names.has(name.toLowerCase())),
+  );
   const result = await run(executable, args, {
-    env: childEnvironment(env),
+    env: child,
     timeoutMs: INSTALL_TIMEOUT_MS,
   });
   const lines = `${result.stdout}${result.stderr}${result.error ?? ""}`.trimEnd().split("\n");

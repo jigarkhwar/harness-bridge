@@ -19,6 +19,7 @@ function machine({ onPath, hidden = [], platform = "darwin", installs = null, in
   const path = new Set(onPath);
   const calls = [];
   const lookups = [];
+  const envs = [];
   const files = new Proxy(
     {},
     {
@@ -41,8 +42,9 @@ function machine({ onPath, hidden = [], platform = "darwin", installs = null, in
       lookups.push(lookupPlatform);
       return hidden.includes(name) ? `/bin/${name}` : null;
     },
-    run: async (command, args) => {
+    run: async (command, args, options) => {
       calls.push([command, ...args]);
+      envs.push(options?.env);
       if (SHELLS.has(command)) {
         if (installCode === 0 && installs !== null) path.add(installs);
         return {
@@ -55,7 +57,7 @@ function machine({ onPath, hidden = [], platform = "darwin", installs = null, in
       return { code: 0, stdout: '{"loggedIn": true}', stderr: "" };
     },
   };
-  return { streams, lookups, installs: () => calls.filter(([command]) => SHELLS.has(command)) };
+  return { streams, calls, lookups, envs, installs: () => calls.filter(([command]) => SHELLS.has(command)) };
 }
 
 async function report(streams, argv) {
@@ -160,6 +162,22 @@ test("on Windows --install runs the command with PowerShell", async () => {
     ["/bin/powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", CODEX_PS],
   ]);
   assert.equal(codex.installed, true);
+});
+
+test("on Windows the installer does not inherit PowerShell 7's module path", async () => {
+  const { streams, calls, envs } = machine({
+    platform: "win32",
+    onPath: ["powershell"],
+    installs: "claude",
+    env: { PSModulePath: "C:\\Program Files\\PowerShell\\7\\Modules", Path: "C:\\bin" },
+  });
+  await report(streams, ["--target", "claude", "--install"]);
+  const shell = calls.findIndex(([command]) => SHELLS.has(command));
+  assert.notEqual(shell, -1);
+  assert.equal(envs[shell].PSModulePath, undefined);
+  assert.equal(envs[shell].Path, "C:\\bin");
+  // Only the installer's shell loses it: the status checks keep it.
+  assert.ok(envs.every((env, index) => index === shell || env.PSModulePath !== undefined));
 });
 
 test("a failed install is reported with its output and not offered again", async () => {
