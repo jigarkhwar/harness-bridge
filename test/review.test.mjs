@@ -130,7 +130,7 @@ test("agy: runs its code-review skill in plan mode", async () => {
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
 });
 
-test("agy: the skill's directory joins the workspace when it is there", async () => {
+test("agy: reading the skill is granted when it is there", async () => {
   const stdout = JSON.stringify({
     conversation_id: "c-1",
     status: "SUCCESS",
@@ -139,7 +139,10 @@ test("agy: the skill's directory joins the workspace when it is there", async ()
   const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" }, env: { HOME: "/h" } });
   streams.exists = () => true;
   await review(streams, "--target", "agy");
-  assert.ok(calls[0].args.includes(path.join("/h", ".agents", "skills", "code-review")));
+  const { args } = calls[0];
+  assert.ok(!args.includes("--add-dir"));
+  const { allow } = JSON.parse(args[args.indexOf("--settings") + 1]).permissions;
+  assert.ok(allow.includes(`read_file(${path.join("/h", ".agents", "skills", "code-review")})`));
 });
 
 test("an empty answer is a failure, not a review", async () => {
