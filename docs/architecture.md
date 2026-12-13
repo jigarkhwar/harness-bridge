@@ -95,10 +95,12 @@ Each install command is the vendor's own installer for the platform: macOS and L
 
 | | Claude Code | Codex | agy |
 |---|---|---|---|
-| command | `claude -p`, the diff in a file; `dontAsk` mode, commands and edits denied | `codex exec -s read-only review --json` | `agy --mode plan -p "…"`, asked to use its code-review skill; the diff in a file, and `--settings` denies every command and write for that session |
-| findings | the verdict line the prompt asks for | the "Review comment" heading of Codex's text; with `--focus`, the verdict line | the verdict line |
+| command | `claude -p "/code-review <diff file> [focus]"`, its own skill; `dontAsk` mode, commands and edits denied | `codex exec -s read-only review --json`, its native review; with `--focus`, the adversarial-review prompt of openai's codex plugin | `agy --mode plan -p "Use your code-review skill to review the diff in the file …"`; `--settings` denies every command and write for that session |
+| findings | the JSON array of findings the skill ends with (seen live 2026-12-13) | the "Review comment" heading of Codex's text; with `--focus`, the verdict line the prompt asks for | none: the skill gives no verdict, so the review is to be read (exit 2) |
 
-As openai's codex plugin does for its own reviewer, the bridge collects the changes: `git` runs
+As in openai's codex plugin, the reviewer is the harness's own: Claude Code's `/code-review`,
+Codex's native review, agy's installed code-review skill. The bridge adds no instructions, except
+where that plugin does, for Codex with `--focus`. It also collects the changes: `git` runs
 in the bridge, and Claude Code and agy only read the diff and the files it names. Neither has an
 OS sandbox here, and a `git` command they may run can write any file with `--output`. Unlike that
 plugin, which gives a large change as a summary and lets the reviewer run `git`, the file always

@@ -1,7 +1,6 @@
 import path from "node:path";
 
 import { parseJson } from "../json.mjs";
-import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
 /** Claude Code (`claude`). */
 export const claude = {
@@ -23,15 +22,16 @@ export const claude = {
     const status = parseJson(stdout);
     return typeof status?.loggedIn === "boolean" ? status.loggedIn : null;
   },
-  // As openai's codex plugin does for its own reviewer, the bridge collects the changes and
-  // the reviewer only reads. Claude Code's /code-review runs git itself, which has no OS
-  // sandbox here: `git diff --output=<file>` writes anywhere.
+  // Its own /code-review skill, run on a diff the bridge collects: as in openai's codex
+  // plugin, the reviewer only reads. The skill would run git itself, which has no OS sandbox
+  // here (`git diff --output=<file>` writes anywhere), so it gets no Bash.
   review: {
     needsDiffFile: true,
-    args({ base, commit, focus, model, diffFile }) {
+    args({ focus, model, diffFile }) {
+      const command = focus === undefined ? `/code-review ${diffFile}` : `/code-review ${diffFile} ${focus}`;
       const args = [
         "-p",
-        `The diff to review is in the file ${diffFile}: read it and the repository files it names. ${reviewInstructions({ base, commit, focus })}`,
+        command,
         "--add-dir",
         path.dirname(diffFile),
         "--output-format",
@@ -47,8 +47,19 @@ export const claude = {
       const answer = parseJson(stdout);
       if (answer?.is_error !== false || typeof answer.result !== "string") return null;
       if (typeof answer.session_id !== "string") return null;
-      return { ...splitVerdict(answer.result), sessionId: answer.session_id };
+      const text = answer.result.trim();
+      return { text, findings: reportedFindings(text), sessionId: answer.session_id };
     },
     resume: (id) => `claude --resume ${id}`,
   },
 };
+
+/**
+ * Whether /code-review found anything: headless, it ends with its findings as a JSON array
+ * in a fenced block (seen live 2026-12-13). Null when there is no such block.
+ */
+function reportedFindings(text) {
+  const block = [...text.matchAll(/```json[ \t]*\r?\n([\s\S]*?)\r?\n```/g)].at(-1);
+  const findings = block === undefined ? undefined : parseJson(block[1]);
+  return Array.isArray(findings) ? findings.length > 0 : null;
+}

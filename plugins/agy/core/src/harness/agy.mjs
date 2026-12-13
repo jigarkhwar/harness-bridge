@@ -1,7 +1,6 @@
 import path from "node:path";
 
 import { parseJson } from "../json.mjs";
-import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
 
 /** Google Antigravity CLI (`agy`). */
 export const agy = {
@@ -45,10 +44,11 @@ export const agy = {
           deny: ["command(*)", "write_file(*)"],
         },
       }),
-    args({ base, commit, focus, model, diffFile, settingsFile }) {
+    args({ focus, model, diffFile, settingsFile }) {
       const args = ["--mode", "plan", "--output-format", "json", "--settings", settingsFile];
       if (model !== undefined) args.push("--model", model);
-      const prompt = `Use your code-review skill if you have one. The diff to review is in the file ${diffFile}: read it and the repository files it names. Run no command and write no file: both are denied. ${reviewInstructions({ base, commit, focus })}`;
+      const target = `Use your code-review skill to review the diff in the file ${diffFile}.`;
+      const prompt = focus === undefined ? target : `${target} Focus on: ${focus}`;
       return [...args, "-p", prompt];
     },
     parse(stdout) {
@@ -57,7 +57,8 @@ export const agy = {
       if (typeof answer.conversation_id !== "string") return null;
       // What it asked for and was refused: the reason when the answer is empty.
       const denied = (answer.denied_actions ?? []).map((entry) => entry.action);
-      return { ...splitVerdict(answer.response), sessionId: answer.conversation_id, denied };
+      // The skill gives no verdict the bridge could read: the review is shown as it is.
+      return { text: answer.response.trim(), findings: null, sessionId: answer.conversation_id, denied };
     },
     resume: (id) => `agy --conversation ${id}`,
   },

@@ -37,8 +37,8 @@ const answers = {
 // A review: the command is recognized by what marks it, since the prompt varies.
 const reviews = {
   claude: () =>
-    call.startsWith("-p The diff to review") &&
-    ok(`${JSON.stringify({ is_error: false, result: "Fine.\nBRIDGE-VERDICT: clean", session_id: "s-1" })}\n`),
+    call.startsWith("-p /code-review ") &&
+    ok(`${JSON.stringify({ is_error: false, result: "Fine.\n\n```json\n[]\n```", session_id: "s-1" })}\n`),
   codex: () =>
     call.startsWith("exec -s read-only review --json") &&
     ok(
@@ -46,9 +46,7 @@ const reviews = {
     ),
   agy: () =>
     call.startsWith("--mode plan --output-format json") &&
-    ok(
-      `${JSON.stringify({ status: "SUCCESS", response: "Fine.\nBRIDGE-VERDICT: clean", conversation_id: "c-1" })}\n`,
-    ),
+    ok(`${JSON.stringify({ status: "SUCCESS", response: "Fine.", conversation_id: "c-1" })}\n`),
 };
 
 const handler =

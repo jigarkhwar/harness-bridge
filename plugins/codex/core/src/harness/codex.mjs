@@ -1,5 +1,5 @@
 import { parseJson } from "../json.mjs";
-import { reviewInstructions, splitVerdict } from "./review-prompt.mjs";
+import { adversarialPrompt, splitVerdict } from "./review-prompt.mjs";
 
 // How Codex's review text heads its findings (codex-rs/protocol/src/review_format.rs).
 const FINDINGS_HEADER = /^(Review comment|Full review comments):$/m;
@@ -24,13 +24,13 @@ export const codex = {
     if (code === null) return null;
     return code === 0 && /logged in/i.test(`${stdout}\n${stderr}`);
   },
-  // Codex's native review. Its targets take no instructions
-  // (codex-rs/exec/src/cli.rs), so --focus turns the target into words.
+  // Codex's native review. Its targets take no instructions (codex-rs/exec/src/cli.rs), so
+  // --focus gets the adversarial review of openai's codex plugin instead.
   review: {
     args({ base, commit, focus, model }) {
       const args = ["exec", "-s", "read-only", "review", "--json"];
       if (model !== undefined) args.push("-m", model);
-      if (focus !== undefined) return [...args, reviewInstructions({ base, commit, focus })];
+      if (focus !== undefined) return [...args, adversarialPrompt({ base, commit, focus })];
       if (base !== undefined) return [...args, "--base", base];
       if (commit !== undefined) return [...args, "--commit", commit];
       return [...args, "--uncommitted"];

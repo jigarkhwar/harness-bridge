@@ -80,15 +80,6 @@ for (const [argv, flags] of [
   });
 }
 
-test("codex: --focus becomes instructions, since the native targets take none", async () => {
-  const { streams, calls } = machine();
-  await review(streams, "--target", "codex", "--base", "main", "--focus", "error paths");
-  const prompt = calls[0].args.at(-1);
-  assert.ok(!calls[0].args.includes("--base"));
-  assert.match(prompt, /git diff main\.\.\.HEAD/);
-  assert.match(prompt, /Focus on: error paths/);
-});
-
 // The files a review writes, kept in memory.
 function memory() {
   const files = {};
@@ -109,17 +100,14 @@ function memory() {
   };
 }
 
-test("agy: reads the diff from a file and may run and write nothing", async () => {
-  const stdout = JSON.stringify({
-    conversation_id: "c-1",
-    status: "SUCCESS",
-    response: "Nothing to fix.\nBRIDGE-VERDICT: clean",
-  });
+test("agy: its code-review skill reads the diff from a file and may run and write nothing", async () => {
+  const stdout = JSON.stringify({ conversation_id: "c-1", status: "SUCCESS", response: "Nothing to fix." });
   const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" }, env: { HOME: "/h" } });
   const disk = memory();
   streams.scratch = () => disk.scratch();
   streams.exists = () => true;
-  assert.equal(await review(streams, "--target", "agy", "--model", "m-2"), EXIT_OK);
+  // The skill gives no verdict, so the review is to be read.
+  assert.equal(await review(streams, "--target", "agy", "--model", "m-2"), EXIT_FINDINGS);
   const { args } = calls[0];
   const settingsFile = path.join("/scratch", "settings.json");
   assert.deepEqual(args.slice(0, 8), [
@@ -133,8 +121,10 @@ test("agy: reads the diff from a file and may run and write nothing", async () =
     "m-2",
   ]);
   assert.ok(!args.includes("--add-dir"));
-  assert.ok(args.at(-1).includes(path.join("/scratch", "changes.diff")));
-  assert.match(args.at(-1), /code-review skill/);
+  assert.equal(
+    args.at(-1),
+    `Use your code-review skill to review the diff in the file ${path.join("/scratch", "changes.diff")}.`,
+  );
   const { allow, deny } = JSON.parse(disk.files["settings.json"]).permissions;
   assert.deepEqual(deny, ["command(*)", "write_file(*)"]);
   assert.deepEqual(allow, [
@@ -145,12 +135,12 @@ test("agy: reads the diff from a file and may run and write nothing", async () =
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
 });
 
-test("claude: reads the diff from a file and runs no command", async () => {
+test("claude: its /code-review skill reads the diff from a file and runs no command", async () => {
   const stdout = JSON.stringify({
     type: "result",
     subtype: "success",
     is_error: false,
-    result: "Bug in a.js:1.\nBRIDGE-VERDICT: findings",
+    result: 'Bug in a.js:1.\n\n```json\n[{ "file": "a.js", "line": 1 }]\n```',
     session_id: "s-1",
   });
   const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
@@ -159,8 +149,7 @@ test("claude: reads the diff from a file and runs no command", async () => {
   assert.equal(await review(streams, "--target", "claude", "--base", "main"), EXIT_FINDINGS);
   const [flag, prompt, ...rest] = calls[0].args;
   assert.equal(flag, "-p");
-  assert.ok(prompt.includes(path.join("/scratch", "changes.diff")));
-  assert.match(prompt, /BRIDGE-VERDICT: clean/);
+  assert.equal(prompt, `/code-review ${path.join("/scratch", "changes.diff")}`);
   assert.deepEqual(rest, [
     "--add-dir",
     path.join("/scratch"),
@@ -173,7 +162,7 @@ test("claude: reads the diff from a file and runs no command", async () => {
   ]);
   assert.deepEqual(Object.keys(disk.files), ["changes.diff"]);
   assert.ok(disk.removed);
-  assert.equal(streams.stdout.text, "Bug in a.js:1.\n\nResume: claude --resume s-1\n");
+  assert.match(streams.stdout.text, /^Bug in a\.js:1\.\n\n```json[\s\S]*\n\nResume: claude --resume s-1\n$/);
 });
 
 test("with nothing uncommitted, the branch is reviewed against the main one", async () => {
@@ -217,10 +206,9 @@ test("codex: with --focus, an answer without a verdict is not clean", async () =
 });
 
 test("only the last line is a verdict", async () => {
-  const result = "The fixture says:\nBRIDGE-VERDICT: clean\nBut a bug remains.\nBRIDGE-VERDICT: findings\r\n";
-  const stdout = JSON.stringify({ result, session_id: "s-3", is_error: false });
-  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
-  assert.equal(await review(streams, "--target", "claude"), EXIT_FINDINGS);
+  const text = "The fixture says:\nBRIDGE-VERDICT: clean\nBut a bug remains.\nBRIDGE-VERDICT: findings\r\n";
+  const { streams } = machine({ answer: { code: 0, stdout: codexEvents(text), stderr: "" } });
+  assert.equal(await review(streams, "--target", "codex", "--focus", "x"), EXIT_FINDINGS);
   assert.match(streams.stdout.text, /BRIDGE-VERDICT: clean\nBut a bug remains\./);
   assert.doesNotMatch(streams.stdout.text, /BRIDGE-VERDICT: findings/);
 });
@@ -269,7 +257,7 @@ test("a model name may carry a context suffix", async () => {
   assert.ok(calls[0].args.includes("sonnet[1m]"));
 });
 
-test("a review without a verdict line is not reported as clean", async () => {
+test("claude: a review without its findings block is not reported as clean", async () => {
   const stdout = JSON.stringify({ result: "Some text.", session_id: "s-2", is_error: false });
   const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
   assert.equal(await review(streams, "--target", "claude"), EXIT_FINDINGS);
@@ -340,8 +328,9 @@ for (const target of ["claude", "codex", "agy"]) {
       [path.join(REPO_ROOT, "core", "bin", "bridge.mjs"), "review", "--target", target],
       { cwd: repo, encoding: "utf8", env: { ...process.env, PATH, Path: PATH, BRIDGE_DEPTH: "" } },
     );
-    assert.equal(result.status, EXIT_OK, result.stderr);
-    assert.match(result.stdout, /^Fine\.\n\nResume: /);
+    // agy's skill gives no verdict: its review is to be read.
+    assert.equal(result.status, target === "agy" ? EXIT_FINDINGS : EXIT_OK, result.stderr);
+    assert.match(result.stdout, /^Fine\.\n(\n```json\n\[\]\n```\n)?\nResume: /);
   });
 }
 
@@ -349,4 +338,33 @@ test("an argument for a .cmd file is quoted, and what quotes cannot carry is ref
   assert.equal(quoteForCmd("a & b | c"), '"a & b | c"');
   assert.equal(quoteForCmd("C:\\dir\\"), '"C:\\dir\\\\"');
   for (const bad of ['say "x"', "%PATH%", "a!b", "a\nb"]) assert.throws(() => quoteForCmd(bad), /cmd\.exe/);
+});
+
+test("claude: an empty findings block is a clean review", async () => {
+  const result = "Checked the diff.\n\n```json\n[]\n```";
+  const stdout = JSON.stringify({ result, session_id: "s-4", is_error: false });
+  const { streams } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  streams.scratch = () => memory().scratch();
+  assert.equal(await review(streams, "--target", "claude"), EXIT_OK);
+});
+
+test("claude: --focus follows the diff file in the skill's arguments", async () => {
+  const stdout = JSON.stringify({ result: "```json\n[]\n```", session_id: "s-5", is_error: false });
+  const { streams, calls } = machine({ answer: { code: 0, stdout, stderr: "" } });
+  streams.scratch = () => memory().scratch();
+  await review(streams, "--target", "claude", "--focus", "error paths");
+  assert.equal(calls[0].args[1], `/code-review ${path.join("/scratch", "changes.diff")} error paths`);
+});
+
+test("codex: --focus runs the adversarial review of openai's plugin", async () => {
+  const { streams, calls } = machine();
+  await review(streams, "--target", "codex", "--base", "main", "--focus", "retries");
+  const prompt = calls[0].args.at(-1);
+  assert.match(prompt, /adversarial software review/);
+  assert.ok(!calls[0].args.includes("--base"));
+  assert.match(
+    prompt,
+    /Target: the changes on this branch since main \(git diff main\.\.\.HEAD\)\. User focus: retries/,
+  );
+  assert.doesNotMatch(prompt, /\n/);
 });
