@@ -1,6 +1,6 @@
 # 007 Review with agy
 
-Status: in progress · Depends on: 005
+Status: done (2026-12-16) · Depends on: 005
 
 `/agy:review` in Claude Code and `agy:review` in Codex.
 

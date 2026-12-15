@@ -1,6 +1,6 @@
 # 005 Review with Codex
 
-Status: in progress · Depends on: 004
+Status: done (2026-12-16) · Depends on: 004
 
 `/codex:review` in Claude Code and `codex:review` in agy. Adds the `review` command, its skill
 template and the first adapter method beyond `probe`.

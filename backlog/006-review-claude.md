@@ -1,6 +1,6 @@
 # 006 Review with Claude Code
 
-Status: in progress · Depends on: 005
+Status: done (2026-12-16) · Depends on: 005
 
 `claude:review` in Codex and agy.
 
