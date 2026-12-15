@@ -14,8 +14,9 @@ const ERROR_LINES = 20;
  * uncommitted ones, those since `base`, or those of `commit`. Starts one session of
  * the target, unless there is nothing to review.
  *
- * Returns { empty: true }, { error } or { text, resume, findings }. `findings` is
- * null when the answer does not say whether there are any.
+ * Returns { empty: true }, { error } or { text, resume, findings, missingSkills }.
+ * `findings` is null when the answer does not say whether there are any; `missingSkills`
+ * are the directories of the review skills the target was asked for and does not have.
  */
 export async function review({ target, base, commit, focus, model, system }) {
   const harness = HARNESSES[target];
@@ -42,7 +43,9 @@ export async function review({ target, base, commit, focus, model, system }) {
   if (!changes.value) return { empty: true };
 
   const home = env.HOME || env.USERPROFILE;
-  const skillDirs = !home ? [] : (harness.review.skillDirs?.(home) ?? []).filter(exists);
+  const wantedSkills = !home ? [] : (harness.review.skillDirs?.(home) ?? []);
+  const skillDirs = wantedSkills.filter(exists);
+  const missingSkills = wantedSkills.filter((dir) => !skillDirs.includes(dir));
   let work;
   let result;
   try {
@@ -74,7 +77,7 @@ export async function review({ target, base, commit, focus, model, system }) {
     const denied = answer.denied?.length ? `: it was refused permission for ${answer.denied.join(", ")}` : "";
     return { error: `${harness.title} returned an empty review${denied}\nSee why: ${resume}` };
   }
-  return { text: answer.text, resume, findings: answer.findings };
+  return { text: answer.text, resume, findings: answer.findings, missingSkills };
 }
 
 function gitFailure(args, result) {

@@ -135,6 +135,19 @@ test("agy: its code-review skill reads the diff from a file and may run and writ
   assert.equal(streams.stdout.text, "Nothing to fix.\n\nResume: agy --conversation c-1\n");
 });
 
+for (const installed of [true, false]) {
+  test(`agy: a ${installed ? "present" : "missing"} code-review skill is ${installed ? "not " : ""}reported`, async () => {
+    const stdout = JSON.stringify({ conversation_id: "c-1", status: "SUCCESS", response: "Fine." });
+    const { streams } = machine({ answer: { code: 0, stdout, stderr: "" }, env: { HOME: "/h" } });
+    streams.scratch = () => memory().scratch();
+    streams.exists = () => installed;
+    await review(streams, "--target", "agy");
+    const note = `no code-review skill in ${path.join("/h", ".agents", "skills")}: the review may have run without it`;
+    assert.equal(streams.stderr.text.includes(note), !installed);
+    assert.match(streams.stdout.text, /^Fine\./);
+  });
+}
+
 test("claude: its /code-review skill reads the diff from a file and runs no command", async () => {
   const stdout = JSON.stringify({
     type: "result",

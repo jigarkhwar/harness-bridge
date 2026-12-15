@@ -184,6 +184,11 @@ async function runReview(rest, io) {
     return EXIT_OK;
   }
   io.stdout.write(`${result.text}\n\nResume: ${result.resume}\n`);
+  for (const dir of result.missingSkills) {
+    io.stderr.write(
+      `bridge: no ${path.basename(dir)} skill in ${path.dirname(dir)}: the review may have run without it.\n`,
+    );
+  }
   if (result.findings === null) {
     io.stderr.write("bridge: the review gave no verdict; read it for findings.\n");
   }
