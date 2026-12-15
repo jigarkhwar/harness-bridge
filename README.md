@@ -16,17 +16,17 @@ release:
 
 ```bash
 # Claude Code
-claude plugin marketplace add 'https://github.com/jigarkhwar/harness-bridge.git#v0.1.1'
+claude plugin marketplace add 'https://github.com/jigarkhwar/harness-bridge.git#v0.2.0'
 claude plugin install agy@harness-bridge
 
 # Codex
-codex plugin marketplace add jigarkhwar/harness-bridge --ref v0.1.1
+codex plugin marketplace add jigarkhwar/harness-bridge --ref v0.2.0
 codex plugin add claude@harness-bridge
 codex plugin add agy@harness-bridge
 
 # agy: one URL per plugin
-agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.1/plugins/claude
-agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.1.1/plugins/codex
+agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.2.0/plugins/claude
+agy plugin install https://github.com/jigarkhwar/harness-bridge/tree/v0.2.0/plugins/codex
 ```
 
 Without the ref (`jigarkhwar/harness-bridge`, `…/tree/main/…`) you get `main`. A clone works too:

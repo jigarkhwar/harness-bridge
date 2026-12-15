@@ -74,7 +74,7 @@ bridge jobs      [list | show <id> | cancel <id>]                               
 
 ## The harness seam
 
-Each harness is one adapter in `core/src/harness/`. In 0.1.1 an adapter is declarative: binary,
+Each harness is one adapter in `core/src/harness/`. In 0.2.0 an adapter is declarative: binary,
 install and sign-in hints, the version and status commands and their parsers, and the install
 command, if the bridge can run one. `probe()` runs only the version and status commands, never a
 model turn. `setup --install` runs the install command, and only for a CLI that is missing, when
