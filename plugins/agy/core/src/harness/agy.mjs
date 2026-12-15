@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { parseJson } from "../json.mjs";
 
 /** Google Antigravity CLI (`agy`). */
@@ -27,5 +29,37 @@ export const agy = {
     const usage = parseJson(stdout);
     if (typeof usage?.status !== "string") return null;
     return usage.status === "SUCCESS";
+  },
+  // agy has no review command: its installed code-review skill is asked for by name.
+  review: {
+    skillDirs: (home) => [path.join(home, ".agents", "skills", "code-review")],
+    // It runs no command, so it is handed the diff.
+    needsDiffFile: true,
+    // For this session only (--settings), over the user's own grants: no command and no
+    // write, as `git diff --output=<file>` writes anywhere (seen live 2026-12-11).
+    settings: ({ readable }) =>
+      JSON.stringify({
+        permissions: {
+          allow: readable.map((dir) => `read_file(${dir})`),
+          deny: ["command(*)", "write_file(*)"],
+        },
+      }),
+    args({ focus, model, diffFile, settingsFile }) {
+      const args = ["--mode", "plan", "--output-format", "json", "--settings", settingsFile];
+      if (model !== undefined) args.push("--model", model);
+      const target = `Use your code-review skill to review the diff in the file ${diffFile}.`;
+      const prompt = focus === undefined ? target : `${target} Focus on: ${focus}`;
+      return [...args, "-p", prompt];
+    },
+    parse(stdout) {
+      const answer = parseJson(stdout);
+      if (answer?.status !== "SUCCESS" || typeof answer.response !== "string") return null;
+      if (typeof answer.conversation_id !== "string") return null;
+      // What it asked for and was refused: the reason when the answer is empty.
+      const denied = (answer.denied_actions ?? []).map((entry) => entry.action);
+      // The skill gives no verdict the bridge could read: the review is shown as it is.
+      return { text: answer.response.trim(), findings: null, sessionId: answer.conversation_id, denied };
+    },
+    resume: (id) => `agy --conversation ${id}`,
   },
 };
